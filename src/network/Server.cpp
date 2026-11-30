@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -34,6 +35,10 @@ void Server::start()
 	bindAddress(family);
 	if (listen(_listenFd, SOMAXCONN) == -1)
 		throw sysError("listen");
+	// accept ne bloquera jamais, même si le client est reparti entre poll et accept.
+	// Seule forme de fcntl autorisée par le sujet (IV.2).
+	if (fcntl(_listenFd, F_SETFL, O_NONBLOCK) == -1)
+		throw sysError("fcntl");
 }
 
 // Ouvre le socket d'écoute : IPv6 double pile (accepte aussi IPv4), sinon IPv4 seul (D3).

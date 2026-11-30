@@ -12,11 +12,16 @@ public:
 	Server(int port, const std::string& password);
 	~Server();
 
+	void				start();
+
 	const std::string&	getPassword() const;
 
 private:
 	int			_port;
 	std::string	_password;
+	int			_listenFd;	// -1 tant qu'il n'est pas ouvert
+
+	int			openSocket();
 
 	// Copie interdite (C++98) : déclarés, jamais définis.
 	Server(const Server& other);

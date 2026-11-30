@@ -65,6 +65,7 @@ int main(int argc, char** argv)
 	try
 	{
 		Server	server(port, password);
+		server.start();
 	}
 	catch (const std::exception& e)
 	{

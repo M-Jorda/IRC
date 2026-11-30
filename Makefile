@@ -4,9 +4,9 @@ CXX			= c++
 CXXFLAGS	= -Wall -Wextra -Werror -std=c++98
 CPPFLAGS	= -Iinclude -MMD -MP
 
-SRCS_NETWORK	= src/network/Server.cpp
+SRCS_NETWORK	= src/network/Server.cpp src/network/Client.cpp
 
-SRCS_IRC		=
+SRCS_IRC		= src/irc/CommandHandler.cpp
 
 SRCS		= src/main.cpp $(SRCS_NETWORK) $(SRCS_IRC)
 OBJS		= $(SRCS:src/%.cpp=obj/%.o)

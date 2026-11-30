@@ -1,0 +1,130 @@
+#include "network/Client.hpp"
+
+// Au-delà, le client est coupé : il n'écoute plus (envoi) ou envoie n'importe quoi (réception).
+// Une ligne IRC fait 512 octets au plus (RFC 2812, 2.3).
+static const std::size_t	MAX_OUTPUT = 1024 * 1024;
+static const std::size_t	MAX_PENDING_INPUT = 4096;
+
+Client::Client()
+	: _fd(-1), _host(), _inBuf(), _outBuf(), _closing(false), _dead(false)
+{
+}
+
+Client::Client(int fd, const std::string& host)
+	: _fd(fd), _host(host), _inBuf(), _outBuf(), _closing(false), _dead(false)
+{
+}
+
+Client::Client(const Client& other)
+	: _fd(other._fd), _host(other._host), _inBuf(other._inBuf), _outBuf(other._outBuf),
+	  _closing(other._closing), _dead(other._dead)
+{
+}
+
+Client&	Client::operator=(const Client& other)
+{
+	if (this != &other)
+	{
+		_fd = other._fd;
+		_host = other._host;
+		_inBuf = other._inBuf;
+		_outBuf = other._outBuf;
+		_closing = other._closing;
+		_dead = other._dead;
+	}
+	return *this;
+}
+
+// Ne ferme pas _fd : voir Client.hpp.
+Client::~Client()
+{
+}
+
+int	Client::getFd() const
+{
+	return _fd;
+}
+
+const std::string&	Client::getHost() const
+{
+	return _host;
+}
+
+// Rien n'est envoyé ici : le message attend que poll signale POLLOUT (sujet IV.1).
+// Un client qui ne lit plus et laisse grossir son buffer est coupé.
+void	Client::queue(const std::string& msg)
+{
+	if (_dead)
+		return;
+	if (_outBuf.size() + msg.size() > MAX_OUTPUT)
+	{
+		kill();
+		return;
+	}
+	_outBuf += msg;
+}
+
+void	Client::appendInput(const char* data, std::size_t len)
+{
+	_inBuf.append(data, len);
+}
+
+// Découpe sur '\n' et retire le '\r' final s'il existe : irssi envoie "\r\n", nc seulement "\n".
+// Un morceau sans '\n' reste dans _inBuf jusqu'au prochain recv (paquets partiels, IV.3).
+bool	Client::extractLine(std::string& line)
+{
+	std::string::size_type	pos = _inBuf.find('\n');
+
+	if (pos == std::string::npos)
+		return false;
+	line = _inBuf.substr(0, pos);
+	_inBuf.erase(0, pos + 1);
+	if (!line.empty() && line[line.size() - 1] == '\r')
+		line.erase(line.size() - 1);
+	return true;
+}
+
+// Morceau de ligne en attente trop gros = ligne sans fin : Server coupe le client.
+bool	Client::inputOverflow() const
+{
+	return _inBuf.size() > MAX_PENDING_INPUT;
+}
+
+bool	Client::hasOutput() const
+{
+	return !_outBuf.empty();
+}
+
+const std::string&	Client::getOutput() const
+{
+	return _outBuf;
+}
+
+// send peut n'envoyer qu'une partie : on ne retire que ce qui est vraiment parti.
+void	Client::consumeOutput(std::size_t len)
+{
+	_outBuf.erase(0, len);
+}
+
+void	Client::markClosing()
+{
+	_closing = true;
+}
+
+void	Client::kill()
+{
+	_closing = true;
+	_dead = true;
+	_outBuf.clear();
+}
+
+bool	Client::isClosing() const
+{
+	return _closing;
+}
+
+bool	Client::isDead() const
+{
+	return _dead;
+}
+

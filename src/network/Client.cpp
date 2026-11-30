@@ -6,18 +6,22 @@ static const std::size_t	MAX_OUTPUT = 1024 * 1024;
 static const std::size_t	MAX_PENDING_INPUT = 4096;
 
 Client::Client()
-	: _fd(-1), _host(), _inBuf(), _outBuf(), _closing(false), _dead(false)
+	: _fd(-1), _host(), _inBuf(), _outBuf(), _closing(false), _dead(false),
+	  _nick(), _user(), _realname(), _passOk(false), _registered(false)
 {
 }
 
 Client::Client(int fd, const std::string& host)
-	: _fd(fd), _host(host), _inBuf(), _outBuf(), _closing(false), _dead(false)
+	: _fd(fd), _host(host), _inBuf(), _outBuf(), _closing(false), _dead(false),
+	  _nick(), _user(), _realname(), _passOk(false), _registered(false)
 {
 }
 
 Client::Client(const Client& other)
 	: _fd(other._fd), _host(other._host), _inBuf(other._inBuf), _outBuf(other._outBuf),
-	  _closing(other._closing), _dead(other._dead)
+	  _closing(other._closing), _dead(other._dead),
+	  _nick(other._nick), _user(other._user), _realname(other._realname),
+	  _passOk(other._passOk), _registered(other._registered)
 {
 }
 
@@ -31,6 +35,11 @@ Client&	Client::operator=(const Client& other)
 		_outBuf = other._outBuf;
 		_closing = other._closing;
 		_dead = other._dead;
+		_nick = other._nick;
+		_user = other._user;
+		_realname = other._realname;
+		_passOk = other._passOk;
+		_registered = other._registered;
 	}
 	return *this;
 }
@@ -128,3 +137,54 @@ bool	Client::isDead() const
 	return _dead;
 }
 
+// ---- Champs de la moitié B ----
+
+const std::string&	Client::getNick() const
+{
+	return _nick;
+}
+
+void	Client::setNick(const std::string& nick)
+{
+	_nick = nick;
+}
+
+const std::string&	Client::getUser() const
+{
+	return _user;
+}
+
+void	Client::setUser(const std::string& user)
+{
+	_user = user;
+}
+
+const std::string&	Client::getRealname() const
+{
+	return _realname;
+}
+
+void	Client::setRealname(const std::string& realname)
+{
+	_realname = realname;
+}
+
+bool	Client::isPassOk() const
+{
+	return _passOk;
+}
+
+void	Client::setPassOk(bool ok)
+{
+	_passOk = ok;
+}
+
+bool	Client::isRegistered() const
+{
+	return _registered;
+}
+
+void	Client::setRegistered(bool registered)
+{
+	_registered = registered;
+}

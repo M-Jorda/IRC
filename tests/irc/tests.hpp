@@ -1,0 +1,8 @@
+#ifndef TESTS_HPP
+#define TESTS_HPP
+
+// Une fonction par fichier test_*.cpp, appelée par main.cpp.
+void	testFakeServer();
+void	testClientFields();
+
+#endif

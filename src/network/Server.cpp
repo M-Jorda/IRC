@@ -4,6 +4,7 @@
 #include <cstring>
 #include <stdexcept>
 
+#include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -28,7 +29,11 @@ Server::~Server()
 
 void Server::start()
 {
-	openSocket();
+	int	family = openSocket();
+
+	bindAddress(family);
+	if (listen(_listenFd, SOMAXCONN) == -1)
+		throw sysError("listen");
 }
 
 // Ouvre le socket d'écoute : IPv6 double pile (accepte aussi IPv4), sinon IPv4 seul (D3).
@@ -57,6 +62,34 @@ int Server::openSocket()
 	if (setsockopt(_listenFd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on)) == -1)
 		throw sysError("setsockopt(SO_REUSEADDR)");
 	return family;
+}
+
+// Attache le socket au port, sur toutes les interfaces (D4).
+// htons : le port doit être en ordre des octets réseau (gros-boutiste).
+void Server::bindAddress(int family)
+{
+	int	ret;
+
+	if (family == AF_INET6)
+	{
+		sockaddr_in6	addr;
+		std::memset(&addr, 0, sizeof(addr));
+		addr.sin6_family = AF_INET6;
+		addr.sin6_port = htons(static_cast<uint16_t>(_port));
+		addr.sin6_addr = in6addr_any;
+		ret = bind(_listenFd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+	}
+	else
+	{
+		sockaddr_in	addr;
+		std::memset(&addr, 0, sizeof(addr));
+		addr.sin_family = AF_INET;
+		addr.sin_port = htons(static_cast<uint16_t>(_port));
+		addr.sin_addr.s_addr = htonl(INADDR_ANY);
+		ret = bind(_listenFd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+	}
+	if (ret == -1)
+		throw sysError("bind");
 }
 
 const std::string&	Server::getPassword() const

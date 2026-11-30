@@ -1,0 +1,147 @@
+*This project has been created as part of the 42 curriculum by jjorda, alearroy.*
+
+# ft_irc
+
+## Description
+
+`ircserv` is an IRC server written in C++98. Real IRC clients (our reference client is
+[irssi](https://irssi.org/)) can connect to it, authenticate with a password, pick a nickname,
+join channels and exchange public and private messages, just as they would on an official
+IRC network. Channel operators can use `KICK`, `INVITE`, `TOPIC` and `MODE` (`i`, `t`, `k`, `o`, `l`).
+
+The goal of the project is to understand how a network server works at a low level: TCP
+sockets, non-blocking I/O, multiplexing many clients with a **single** `poll()`, and the
+text protocol of IRC ([RFC 1459](https://datatracker.ietf.org/doc/html/rfc1459),
+[RFC 2812](https://datatracker.ietf.org/doc/html/rfc2812)). There is no `fork`, no thread,
+and no server-to-server communication.
+
+The code is split into two halves with a small interface between them:
+
+| Half | Folder | Role |
+|---|---|---|
+| **Network** (jjorda) | `src/network/`, `include/network/` | sockets, the `poll()` loop, receive / send buffers, client lifecycle, signals |
+| **IRC logic** (alearroy) | `src/irc/`, `include/irc/` | parsing, registration (`PASS` / `NICK` / `USER`), channels, commands, numeric replies |
+
+The network half moves bytes and knows nothing about IRC commands; the IRC half understands
+IRC and never touches a socket. Design decisions shared by both halves are recorded in
+[`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+### Network layer
+
+- **Listening socket**: one IPv6 socket in dual-stack mode (`IPV6_V6ONLY` set to 0), so it
+  accepts both IPv4 and IPv6 clients on every interface; falls back to IPv4 only if the
+  machine has no IPv6. `SO_REUSEADDR` lets the server restart immediately on the same port.
+- **One `poll()` for everything**: every loop turn rebuilds the list of watched file
+  descriptors from the client registry (listening socket + all clients), calls `poll()` once,
+  then handles the ready descriptors. A client is watched for writing (`POLLOUT`) only when it
+  has data waiting to be sent, so the server uses no CPU when idle.
+- **Non-blocking I/O**: every descriptor is set with `fcntl(fd, F_SETFL, O_NONBLOCK)`.
+  `accept`, `recv` and `send` are only called after `poll()` reported the descriptor as ready,
+  and `errno` is never read after `recv` / `send`.
+- **Receiving**: bytes are appended to a per-client buffer; complete lines (ending in `\r\n`,
+  or `\n` alone for `nc`) are extracted and handed to the IRC half. Partial packets stay in the
+  buffer until the rest arrives.
+- **Sending**: the IRC half calls `Client::queue(msg)`; the message waits in a per-client
+  output buffer and is sent when `poll()` reports `POLLOUT`. Partial sends are handled: only
+  the bytes actually sent are removed.
+- **Disconnections**: a client leaves when it closes the connection, on a socket error, when
+  the IRC half asks for it (`QUIT`, wrong password…), or when it misbehaves (a pending line
+  over 4 KiB, or more than 1 MiB waiting to be sent because it stopped reading). Removal is
+  deferred to the end of the loop turn: the IRC half is notified while the client is still
+  valid, then the descriptor is closed. A client asked to leave first receives what is left
+  in its output buffer (for example the `ERROR` message after `QUIT`).
+- **Clients registry**: `std::map<int, Client>` keyed by file descriptor. A `Client` never
+  moves in memory while connected, so channels can safely keep `Client*` pointers.
+- **Signals**: `SIGINT`, `SIGTERM` and `SIGQUIT` stop the server cleanly (every descriptor
+  closed, no leak); `SIGPIPE` is ignored so writing to a vanished client cannot kill the server.
+
+### IRC logic
+
+<!-- TODO (alearroy): overview of the IRC half — parsing, registration, channels, supported
+commands and modes, numeric replies. -->
+
+## Instructions
+
+### Requirements
+
+A Linux or macOS machine with a C++ compiler (`c++`) and `make`. No external library.
+
+### Build
+
+```sh
+make        # builds ./ircserv
+make clean  # removes object files (obj/)
+make fclean # removes object files and the executable
+make re     # rebuilds everything
+```
+
+The code is compiled with `-Wall -Wextra -Werror -std=c++98`.
+
+### Run
+
+```sh
+./ircserv <port> <password>
+```
+
+- `port`: an integer between 1 and 65535 (ports below 1024 usually require root).
+- `password`: the connection password clients must send with `PASS`. It must not be empty
+  and must not contain spaces or control characters.
+
+The server prints connections and disconnections on standard output. Stop it with `Ctrl+C`.
+
+### Connect with irssi (reference client)
+
+```sh
+irssi
+/connect 127.0.0.1 6667 <password> <nickname>
+/join #channel
+/msg <nickname> hello
+```
+
+### Quick test with nc
+
+```sh
+nc -C 127.0.0.1 6667
+```
+
+Typing `com`, `Ctrl+D`, `man`, `Ctrl+D`, `d`, `Enter` sends the command in three packets; the
+server rebuilds `command` before handing it to the IRC half.
+
+## Resources
+
+### References
+
+- [RFC 1459 — Internet Relay Chat Protocol](https://datatracker.ietf.org/doc/html/rfc1459)
+- [RFC 2812 — Internet Relay Chat: Client Protocol](https://datatracker.ietf.org/doc/html/rfc2812)
+- [Modern IRC Client Protocol](https://modern.ircdocs.horse/) — readable, up-to-date description of IRC messages and numeric replies
+- [Beej's Guide to Network Programming](https://beej.us/guide/bgnet/) — sockets, `poll()`, IPv4 / IPv6
+- Linux man pages: `socket(2)`, `bind(2)`, `listen(2)`, `accept(2)`, `poll(2)`, `recv(2)`,
+  `send(2)`, `fcntl(2)`, `setsockopt(2)`, `ipv6(7)`, `inet_ntop(3)`, `sigaction(2)`
+- `bircd`, the small `select()`-based chat server provided by 42, read as a starting point
+  for the structure of the main loop
+- [irssi documentation](https://irssi.org/documentation/)
+
+### Use of AI
+
+**Network half (jjorda).** Claude (Anthropic) was used throughout this half:
+
+- **Planning and learning**: splitting the project into two halves and blocks, explaining the
+  concepts (sockets, dual-stack IPv6, byte order, non-blocking I/O, `poll()`, partial reads
+  and writes, signals), and discussing each design choice before writing code. The decisions
+  (password rules, port validation, IPv4/IPv6, client registry, error handling, deferred
+  disconnection) were made by the student and are written in `docs/DECISIONS.md`.
+- **Code**: the argument validation and the `Server` skeleton were written with step-by-step
+  guidance; the listening socket, the `poll()` loop, the `Client` buffers, the disconnection
+  logic and the signal handling were then generated by Claude following that plan, and
+  merged by the student through pull requests.
+- **Testing**: Claude wrote and ran the test scripts (`strace` with injected failures,
+  `valgrind`, a Python script simulating many clients, partial packets, slow readers and
+  abrupt disconnections).
+- **Documentation**: help writing `docs/` and this README.
+
+Every generated part is tested, and the student goes through it with Claude block by block
+to be able to explain it during the evaluation.
+
+**IRC half (alearroy).**
+
+<!-- TODO (alearroy): how AI was used for the IRC half (tasks and parts of the project). -->

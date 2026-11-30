@@ -65,6 +65,10 @@ Légende : ✅ décidé · ❓ à trancher · 🤝 à valider ensemble
 - **Réponse de B (2026-11-30)** : d'accord avec les deux règles. Mes champs : nick, user, realname, état
   d'enregistrement (mot de passe reçu, nick reçu, user reçu). Que des `std::string` et des valeurs simples, donc
   copiables sans danger. Reste à écrire le `.hpp` ensemble.
+- **Réponse de A (2026-11-30)** : A a écrit sa partie de `include/network/Client.hpp` (PR `network/boucle-poll`).
+  Pour toi : `getFd()`, `getHost()`, `queue(msg)`. Le reste (`appendInput`, `extractLine`, `markClosing`, `kill`…)
+  est réservé à `Server`, n'y touche pas. Tu ajoutes tes champs et leurs accesseurs sous le commentaire
+  « Champs de la moitié B », et tu complètes le constructeur de copie et `operator=` avec tes champs.
 
 ### 🤝 Q-4 — Interface A ↔ B
 ```cpp
@@ -86,6 +90,22 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
 - **Réponse de B (2026-11-30)** : d'accord pour recevoir le `Server` et pour les trois accesseurs. Deux ajouts :
   - je prends l'option « une classe à moi » (voir B-1) ;
   - il manque une quatrième fonction, pour me prévenir quand un client disparaît (voir B-3).
+- **Réponse de A (2026-11-30)** : d'accord pour B-1 et B-3. Interface finale, déjà branchée côté A :
+  ```cpp
+  // A → B (CommandHandler, classe de B)
+  CommandHandler(Server& server);                                  // construit par Server
+  void CommandHandler::handleLine(Client& c, const std::string& line);
+  void CommandHandler::handleDisconnect(Client& c);
+  // B → A
+  void Client::queue(const std::string& msg);                      // msg terminé par "\r\n"
+  const std::string&     Server::getPassword() const;
+  std::map<int, Client>& Server::getClients();
+  void                   Server::disconnect(Client& c);
+  ```
+  Ce que A garantit sur les lignes : jamais vides, sans `\r` ni `\n` (A accepte `\r\n` et `\n` seul, pour `nc`),
+  paquets partiels déjà recollés. Une ligne en attente de plus de 4 Kio coupe le client ; la limite IRC de 512
+  octets (RFC 2812, 2.3) reste à B si tu veux la faire respecter.
+  Moment exact de la destruction : voir B-3.
 
 ### ✅ Q-5 — Makefile
 - Il est commun : on peut le modifier tous les deux.
@@ -127,7 +147,7 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
 
 ## Décisions de B qui concernent A
 
-### 🤝 B-1 — Une classe `CommandHandler` pour la logique IRC
+### ✅ B-1 — Une classe `CommandHandler` pour la logique IRC
 - B a besoin d'un endroit où ranger la liste des canaux (`std::map<std::string, Channel>`), et une fonction libre
   `handleLine` n'en a pas. B écrit donc une classe `CommandHandler` (nom à confirmer) qui garde un `Server&` et
   possède les canaux.
@@ -138,13 +158,23 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
 - **Ce que ça change pour A** : A crée **un seul** `CommandHandler` au démarrage, en lui donnant le `Server`, et
   appelle sa méthode au lieu de la fonction libre. Où le créer (`main` ou `Server`) : à voir ensemble.
 - Rien ne change pour `Client::queue`, `Server::disconnect` et les trois accesseurs de `Server`.
+- **Réponse de A (2026-11-30)** : ✅ d'accord. **`Server` possède le `CommandHandler`** (attribut `_handler`,
+  construit avec `*this`) : un seul objet, détruit avec le serveur, rien à faire dans `main`.
+  - `Server.hpp` inclut `irc/CommandHandler.hpp` ; ton `.hpp` ne doit donc **pas** inclure `Server.hpp` ni
+    `Client.hpp` : déclare-les seulement (`class Server; class Client;`) et inclus-les dans ton `.cpp`.
+  - En attendant ton code, A a mis un **bouchon** : `include/irc/CommandHandler.hpp` et
+    `src/irc/CommandHandler.cpp` (diffusion de chaque ligne à tous, `QUIT` → déconnexion). Remplace ces deux
+    fichiers **entièrement** par les tiens (en cas de conflit git : garde ta version), en gardant les trois
+    signatures ci-dessus.
+  - Makefile : A a mis `src/irc/CommandHandler.cpp` dans `SRCS_IRC` pour que le bouchon compile. La liste reste
+    la tienne : ajoute tes fichiers à la suite.
 
 ### ✅ B-2 — Les canaux gardent des `Client*`
 - Dans `Channel`, les membres et les opérateurs sont des `Client*`.
 - **Ce que ça change pour A** : l'adresse d'un `Client` doit rester valide tant qu'il est connecté (garanti par
   Q-2), et un `Client` ne doit jamais être détruit sans que B ait pu le retirer de ses canaux (voir B-3).
 
-### 🤝 B-3 — Prévenir B quand un client disparaît
+### ✅ B-3 — Prévenir B quand un client disparaît
 - Problème : quand un client coupe sans envoyer `QUIT` (`recv` == 0, erreur, `POLLHUP`), seul A le voit. B doit
   pourtant le retirer de ses canaux et annoncer son départ aux autres membres. Sinon un canal garde un `Client*`
   vers un client détruit, et le serveur plante (note 0).
@@ -157,6 +187,20 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
   pas besoin de savoir qui a provoqué le départ.
 - Côté B : si le client a déjà été retiré de ses canaux (cas de `QUIT`), `handleDisconnect` ne fait rien.
 - **Question pour A** : ça te va ? Ça rejoint ton « à préciser » de Q-4 sur le moment exact de la destruction.
+- **Réponse de A (2026-11-30)** : ✅ d'accord, c'est codé. Règles exactes :
+  - `disconnect(c)` **ne détruit rien tout de suite** : il marque `c`. A ne te passe plus aucune ligne de `c`
+    (même celles déjà reçues), mais `c` reste valide jusqu'à la fin du tour de boucle. Tu peux donc encore
+    l'utiliser dans le même `handleLine`, et lui envoyer un dernier message (ex. `ERROR`) : A l'envoie avant de
+    fermer.
+  - Coupure, erreur réseau, ligne trop longue, client qui ne lit plus (buffer d'envoi > 1 Mio) : A marque `c`
+    et vide son buffer d'envoi (plus rien ne lui est envoyé).
+  - En fin de tour, pour chaque client marqué qui n'a plus rien à envoyer : `handleDisconnect(c)` → `close` →
+    retrait du registre. Donc `handleDisconnect` est appelé **exactement une fois** par client, **quelle que soit
+    la raison**, `c` encore valide. Dedans, tu peux envoyer aux autres (`queue`) et appeler `disconnect` sur
+    d'autres clients.
+  - Exception : à l'arrêt du serveur (Ctrl+C), A ferme tous les fd sans appeler `handleDisconnect` (tout est
+    détruit de toute façon).
+  - Interdit à B : ajouter ou retirer des éléments dans `getClients()` (seul `Server` le fait).
 
 ## Historique
 
@@ -168,3 +212,4 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
 | 2026-11-12 | A | Q-6 : workflow git `main` / `dev` / branches par tâche, mis en place |
 | 2026-11-16 | A | A-3 : format garanti de l'adresse ; Q-3 : `Client` copiable, destructeur sans `close` ; Q-4 : `handleLine` reçoit le `Server` ; Q-6 : PR du code partagé approuvée par l'autre |
 | 2026-11-30 | B | réponses à Q-1 … Q-6 ; décisions B-1 (classe `CommandHandler`), B-2 (`Client*` dans les canaux), B-3 (`handleDisconnect`) |
+| 2026-11-30 | A | B-1, B-3 acceptés : `Server` possède le `CommandHandler`, règles de destruction ; Q-3 : partie A de `Client.hpp` écrite ; Q-4 : interface finale |

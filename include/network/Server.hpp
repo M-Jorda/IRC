@@ -22,6 +22,7 @@ private:
 	int			_listenFd;	// -1 tant qu'il n'est pas ouvert
 
 	int			openSocket();
+	void		bindAddress(int family);
 
 	// Copie interdite (C++98) : déclarés, jamais définis.
 	Server(const Server& other);

@@ -36,11 +36,12 @@ Légende : ✅ décidé · ❓ à trancher · 🤝 à valider ensemble
 
 ## Questions ouvertes
 
-### ❓ Q-1 — Client de référence
+### ✅ Q-1 — Client de référence
 - Proposition : **irssi**. Alternatives : WeeChat, HexChat. C'est lui qui sert en soutenance, et le serveur doit
   s'y connecter sans aucune erreur. Il fixe donc les réponses numériques que B doit envoyer.
+- **Réponse de B (2026-11-30)** : d'accord pour **irssi**.
 
-### 🤝 Q-2 — Où sont rangés les `Client`
+### ✅ Q-2 — Où sont rangés les `Client`
 - A va choisir le conteneur des clients. Contrainte importante pour B : **si les canaux de B gardent des
   `Client*` ou `Client&`, ces adresses doivent rester valides** tant que le client est connecté.
 - Ce qui est exclu : `std::vector<Client>` (les objets changent d'adresse quand le vecteur grandit).
@@ -49,6 +50,8 @@ Légende : ✅ décidé · ❓ à trancher · 🤝 à valider ensemble
   client est connecté (ajouter ou retirer un client ne déplace pas les autres) → tu peux garder des `Client*`
   dans tes canaux. Pas de `new`/`delete` à gérer. A part sur cette base en attendant ta réponse.
 - **Question pour B** : dans `Channel`, tu comptes garder les membres comment (pointeurs, références, fd, nick) ?
+- **Réponse de B (2026-11-30)** : d'accord pour `std::map<int, Client>`. Dans `Channel`, je garde les membres
+  sous forme de `Client*` (voir B-2).
 
 ### 🤝 Q-3 — Contenu de `Client.hpp`
 - A y met : fd, adresse (texte), buffers de réception et d'envoi.
@@ -59,6 +62,9 @@ Légende : ✅ décidé · ❓ à trancher · 🤝 à valider ensemble
     temporaire est détruit. Donc pas de pointeur « possédé » (alloué avec `new`) dans les champs de `Client`.
   - Le destructeur de `Client` **ne ferme pas le fd** : sinon la destruction de la copie temporaire couperait la
     vraie connexion. C'est `Server` (A) qui ferme le fd quand le client part.
+- **Réponse de B (2026-11-30)** : d'accord avec les deux règles. Mes champs : nick, user, realname, état
+  d'enregistrement (mot de passe reçu, nick reçu, user reçu). Que des `std::string` et des valeurs simples, donc
+  copiables sans danger. Reste à écrire le `.hpp` ensemble.
 
 ### 🤝 Q-4 — Interface A ↔ B
 ```cpp
@@ -77,8 +83,11 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
   Si tu préfères une classe à toi (ex. `CommandHandler`) qui garde un `Server&`, c'est compatible : dis-le.
 - **Attention pour B** : après `disconnect(c)`, ne plus utiliser `c` (A décidera du moment exact de la
   destruction ; à préciser).
+- **Réponse de B (2026-11-30)** : d'accord pour recevoir le `Server` et pour les trois accesseurs. Deux ajouts :
+  - je prends l'option « une classe à moi » (voir B-1) ;
+  - il manque une quatrième fonction, pour me prévenir quand un client disparaît (voir B-3).
 
-### 🤝 Q-5 — Makefile
+### ✅ Q-5 — Makefile
 - Il est commun : on peut le modifier tous les deux.
 - Proposition de A :
   - A écrit la première version (son île « Socle » en a besoin pour compiler) ;
@@ -90,8 +99,9 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
     SRCS         = src/main.cpp $(SRCS_NETWORK) $(SRCS_IRC)
     ```
 - **Question pour B** : ça te va ?
+- **Réponse de B (2026-11-30)** : ça me va.
 
-### 🤝 Q-6 — Arborescence et workflow git
+### ✅ Q-6 — Arborescence et workflow git
 - Arborescence proposée dans [REPARTITION.md](REPARTITION.md) (`include/network`, `src/network`, `include/irc`,
   `src/irc`).
 - **Workflow git mis en place par A (à valider ensemble, tout est réversible)** :
@@ -113,10 +123,40 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
     clients, interface Q-4) n'est fusionnée dans `dev` qu'après **ton approbation**, même si GitHub ne l'exige pas
     sur `dev`. La PR sert de lieu d'accord : tu y vois le vrai code. (Valable dans les deux sens.)
 - **Question pour B** : ça te va ?
+- **Réponse de B (2026-11-30)** : ça me va, pour l'arborescence comme pour le workflow.
 
 ## Décisions de B qui concernent A
 
-_À compléter par B._
+### 🤝 B-1 — Une classe `CommandHandler` pour la logique IRC
+- B a besoin d'un endroit où ranger la liste des canaux (`std::map<std::string, Channel>`), et une fonction libre
+  `handleLine` n'en a pas. B écrit donc une classe `CommandHandler` (nom à confirmer) qui garde un `Server&` et
+  possède les canaux.
+- La fonction de Q-4 devient une méthode :
+  ```cpp
+  void CommandHandler::handleLine(Client& c, const std::string& line);   // A → B : une ligne complète, sans "\r\n"
+  ```
+- **Ce que ça change pour A** : A crée **un seul** `CommandHandler` au démarrage, en lui donnant le `Server`, et
+  appelle sa méthode au lieu de la fonction libre. Où le créer (`main` ou `Server`) : à voir ensemble.
+- Rien ne change pour `Client::queue`, `Server::disconnect` et les trois accesseurs de `Server`.
+
+### ✅ B-2 — Les canaux gardent des `Client*`
+- Dans `Channel`, les membres et les opérateurs sont des `Client*`.
+- **Ce que ça change pour A** : l'adresse d'un `Client` doit rester valide tant qu'il est connecté (garanti par
+  Q-2), et un `Client` ne doit jamais être détruit sans que B ait pu le retirer de ses canaux (voir B-3).
+
+### 🤝 B-3 — Prévenir B quand un client disparaît
+- Problème : quand un client coupe sans envoyer `QUIT` (`recv` == 0, erreur, `POLLHUP`), seul A le voit. B doit
+  pourtant le retirer de ses canaux et annoncer son départ aux autres membres. Sinon un canal garde un `Client*`
+  vers un client détruit, et le serveur plante (note 0).
+- **Proposition de B** : une quatrième fonction dans l'interface.
+  ```cpp
+  void CommandHandler::handleDisconnect(Client& c);   // A → B : ce client s'en va
+  ```
+  A l'appelle **juste avant** de détruire un `Client`, quand `c` est encore valide, et **quelle que soit la
+  raison** du départ (coupure, erreur, buffer trop gros, ou `disconnect` demandé par B). Une seule règle pour A,
+  pas besoin de savoir qui a provoqué le départ.
+- Côté B : si le client a déjà été retiré de ses canaux (cas de `QUIT`), `handleDisconnect` ne fait rien.
+- **Question pour A** : ça te va ? Ça rejoint ton « à préciser » de Q-4 sur le moment exact de la destruction.
 
 ## Historique
 
@@ -127,3 +167,4 @@ _À compléter par B._
 | 2026-11-12 | A | Q-2 : proposition `std::map<int, Client>` |
 | 2026-11-12 | A | Q-6 : workflow git `main` / `dev` / branches par tâche, mis en place |
 | 2026-11-16 | A | A-3 : format garanti de l'adresse ; Q-3 : `Client` copiable, destructeur sans `close` ; Q-4 : `handleLine` reçoit le `Server` ; Q-6 : PR du code partagé approuvée par l'autre |
+| 2026-11-30 | B | réponses à Q-1 … Q-6 ; décisions B-1 (classe `CommandHandler`), B-2 (`Client*` dans les canaux), B-3 (`handleDisconnect`) |

@@ -8,5 +8,6 @@ void	testMessage();
 void	testUtils();
 void	testChannel();
 void	testDispatch();
+void	testRegistration();
 
 #endif

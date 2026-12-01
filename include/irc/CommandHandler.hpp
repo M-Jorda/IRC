@@ -60,7 +60,7 @@ private:
 	void	cmdMode(Client& client, const Message& msg);
 	void	cmdWho(Client& client, const Message& msg);
 
-	// Enregistrement (nick.cpp, user.cpp)
+	// Enregistrement (user.cpp)
 	void	tryRegister(Client& client);
 	void	sendWelcome(Client& client);
 

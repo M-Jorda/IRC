@@ -7,5 +7,6 @@ int	main()
 	testClientFields();
 	testMessage();
 	testUtils();
+	testChannel();
 	return testSummary();
 }

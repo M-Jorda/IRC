@@ -7,6 +7,7 @@ CPPFLAGS	= -Iinclude -MMD -MP
 SRCS_NETWORK	= src/network/Server.cpp src/network/Client.cpp
 
 SRCS_IRC		= src/irc/CommandHandler.cpp \
+				  src/irc/Channel.cpp \
 				  src/irc/Message.cpp \
 				  src/irc/utils.cpp
 

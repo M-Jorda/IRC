@@ -45,8 +45,8 @@ void	CommandHandler::joinChannel(Client& client, const std::string& name, const 
 
 	if (isNew)
 	{
-		_channels[toLower(name)] = Channel(name);
-		channel = &_channels[toLower(name)];
+		channel = &_channels[toLower(name)];	// operator[] crée l'entrée ; clé en minuscules
+		*channel = Channel(name);				// le nom affiché garde la casse du créateur
 	}
 	// Canal existant : rien à faire si on y est déjà, et ses modes peuvent refuser l'entrée.
 	else if (channel->isMember(&client) || !canJoin(client, *channel, key))

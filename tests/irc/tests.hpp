@@ -9,5 +9,6 @@ void	testUtils();
 void	testChannel();
 void	testDispatch();
 void	testRegistration();
+void	testJoin();
 
 #endif

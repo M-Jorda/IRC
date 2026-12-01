@@ -46,6 +46,8 @@ void	CommandHandler::dispatchRegistered(Client& client, const Message& msg)
 
 	if (command == "PING")
 		cmdPing(client, msg);
+	else if (command == "JOIN")
+		cmdJoin(client, msg);
 	else
 		reply(client, ERR_UNKNOWNCOMMAND, command + " :Unknown command");
 }
@@ -86,4 +88,14 @@ Client*	CommandHandler::findClient(const std::string& nick)
 			return &it->second;
 	}
 	return NULL;
+}
+
+// Cherche un canal par son nom, sans tenir compte de la casse. NULL s'il n'existe pas.
+Channel*	CommandHandler::findChannel(const std::string& name)
+{
+	std::map<std::string, Channel>::iterator	it = _channels.find(toLower(name));
+
+	if (it == _channels.end())
+		return NULL;
+	return &it->second;
 }

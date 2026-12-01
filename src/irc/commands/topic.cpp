@@ -23,6 +23,9 @@ void	CommandHandler::cmdTopic(Client& client, const Message& msg)
 		reply(client, ERR_NOSUCHCHANNEL, params[0] + " :No such channel");
 	else if (!channel->isMember(&client))
 		reply(client, ERR_NOTONCHANNEL, channel->getName() + " :You're not on that channel");
+	// Mode +t : lire le sujet reste permis à tous, le changer est réservé aux opérateurs.
+	else if (params.size() > 1 && channel->isTopicRestricted() && !channel->isOperator(&client))
+		reply(client, ERR_CHANOPRIVSNEEDED, channel->getName() + " :You're not channel operator");
 	else if (params.size() > 1)
 	{
 		channel->setTopic(params[1]);

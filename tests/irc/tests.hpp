@@ -12,6 +12,7 @@ void	testLineLimit();
 void	testRegistration();
 void	testJoin();
 void	testPartQuit();
+void	testClientDestroyed();
 void	testPrivmsg();
 void	testTopic();
 void	testInvite();

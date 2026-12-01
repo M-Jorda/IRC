@@ -22,6 +22,7 @@ public:
 
 	// ---- Tests seulement ----
 	Client&					addClient(int fd, const std::string& host);
+	void					removeClient(int fd);	// détruit la fiche, comme le vrai Server en fin de tour
 	bool					wasDisconnected(int fd) const;
 
 private:

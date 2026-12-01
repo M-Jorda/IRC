@@ -13,6 +13,7 @@ int	main()
 	testRegistration();
 	testJoin();
 	testPartQuit();
+	testClientDestroyed();
 	testPrivmsg();
 	testTopic();
 	testInvite();

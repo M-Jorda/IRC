@@ -44,3 +44,13 @@ void	World::clear()
 	for (std::map<int, Client>::iterator it = clients.begin(); it != clients.end(); ++it)
 		sent(it->second);
 }
+
+// Ce que fait le vrai Server quand un client part : il prévient la logique IRC,
+// puis détruit la fiche. Après cet appel, client n'existe plus.
+void	World::drop(Client& client)
+{
+	int	fd = client.getFd();
+
+	handler.handleDisconnect(client);
+	server.removeClient(fd);
+}

@@ -53,6 +53,8 @@ void	CommandHandler::dispatchRegistered(Client& client, const Message& msg)
 		cmdJoin(client, msg);
 	else if (command == "PART")
 		cmdPart(client, msg);
+	else if (command == "PRIVMSG")
+		cmdPrivmsg(client, msg);
 	else
 		reply(client, ERR_UNKNOWNCOMMAND, command + " :Unknown command");
 }

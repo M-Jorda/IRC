@@ -26,6 +26,9 @@ void	CommandHandler::cmdInvite(Client& client, const Message& msg)
 		reply(client, ERR_NOSUCHCHANNEL, params[1] + " :No such channel");
 	else if (!channel->isMember(&client))
 		reply(client, ERR_NOTONCHANNEL, channel->getName() + " :You're not on that channel");
+	// Mode +i : l'invitation ouvre la porte du canal, seul un opérateur peut la donner.
+	else if (channel->isInviteOnly() && !channel->isOperator(&client))
+		reply(client, ERR_CHANOPRIVSNEEDED, channel->getName() + " :You're not channel operator");
 	else if (channel->isMember(target))
 		reply(client, ERR_USERONCHANNEL, target->getNick() + " " + channel->getName() + " :is already on channel");
 	else

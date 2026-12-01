@@ -16,5 +16,6 @@ void	testTopic();
 void	testInvite();
 void	testKick();
 void	testMode();
+void	testModeRules();
 
 #endif

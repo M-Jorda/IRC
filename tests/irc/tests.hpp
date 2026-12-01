@@ -7,5 +7,6 @@ void	testClientFields();
 void	testMessage();
 void	testUtils();
 void	testChannel();
+void	testDispatch();
 
 #endif

@@ -2,6 +2,26 @@
 #include "test.hpp"
 #include "tests.hpp"
 
+// Une invitation donnée par un simple membre, avant que le canal passe +i,
+// ne doit pas servir de laissez-passer une fois le canal fermé.
+static void	testInvitationBeforeInviteOnly()
+{
+	World	w;
+	Client&	alice = w.login(4, "alice");
+	Client&	bob = w.login(5, "bob");
+	Client&	carol = w.login(6, "carol");
+	w.line(alice, "JOIN #chan");
+	w.line(bob, "JOIN #chan");
+	w.clear();
+
+	w.line(bob, "INVITE carol #chan");					// bob n'est pas opérateur ; pas de +i : permis
+	CHECK_EQ(sent(bob), ":ircserv 341 bob carol #chan\r\n");
+	w.line(alice, "MODE #chan +i");
+	w.clear();
+	w.line(carol, "JOIN #chan");
+	CHECK_EQ(sent(carol), ":ircserv 473 carol #chan :Cannot join channel (+i)\r\n");
+}
+
 // Les modes sont respectés : +i, +k et +l filtrent l'entrée, +t protège le sujet.
 void	testModeRules()
 {
@@ -51,4 +71,6 @@ void	testModeRules()
 	CHECK_EQ(sent(bob), ":ircserv 331 bob #chan :No topic is set\r\n");
 	w.line(alice, "TOPIC #chan :ok");
 	CHECK_EQ(sent(bob), ":alice!alice@127.0.0.1 TOPIC #chan :ok\r\n");
+
+	testInvitationBeforeInviteOnly();
 }

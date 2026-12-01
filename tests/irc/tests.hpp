@@ -17,5 +17,6 @@ void	testInvite();
 void	testKick();
 void	testMode();
 void	testModeRules();
+void	testWho();
 
 #endif

@@ -1,6 +1,7 @@
 #ifndef COMMANDHANDLER_HPP
 #define COMMANDHANDLER_HPP
 
+#include <cstddef>
 #include <map>
 #include <set>
 #include <string>
@@ -29,7 +30,7 @@ private:
 	struct ModeRun
 	{
 		bool					adding;
-		std::string::size_type	nextArg;
+		std::size_t				nextArg;
 		char					lastSign;
 		std::string				letters;
 		std::string				args;

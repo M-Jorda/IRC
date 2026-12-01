@@ -12,5 +12,6 @@ int	main()
 	testRegistration();
 	testJoin();
 	testPartQuit();
+	testPrivmsg();
 	return testSummary();
 }

@@ -21,7 +21,8 @@ SRCS_IRC		= src/irc/CommandHandler.cpp \
 				  src/irc/commands/privmsg.cpp \
 				  src/irc/commands/quit.cpp \
 				  src/irc/commands/topic.cpp \
-				  src/irc/commands/user.cpp
+				  src/irc/commands/user.cpp \
+				  src/irc/commands/who.cpp
 
 SRCS		= src/main.cpp $(SRCS_NETWORK) $(SRCS_IRC)
 OBJS		= $(SRCS:src/%.cpp=obj/%.o)

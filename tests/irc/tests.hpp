@@ -8,6 +8,7 @@ void	testMessage();
 void	testUtils();
 void	testChannel();
 void	testDispatch();
+void	testLineLimit();
 void	testRegistration();
 void	testJoin();
 void	testPartQuit();

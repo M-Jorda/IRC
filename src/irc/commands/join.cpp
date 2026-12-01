@@ -67,14 +67,21 @@ void	CommandHandler::joinChannel(Client& client, const std::string& name, const 
 bool	CommandHandler::canJoin(Client& client, const Channel& channel, const std::string& key)
 {
 	if (channel.isInviteOnly() && !channel.isInvited(&client))
+	{
 		reply(client, ERR_INVITEONLYCHAN, channel.getName() + " :Cannot join channel (+i)");
-	else if (!channel.getKey().empty() && channel.getKey() != key)
+		return false;
+	}
+	if (!channel.getKey().empty() && channel.getKey() != key)
+	{
 		reply(client, ERR_BADCHANNELKEY, channel.getName() + " :Cannot join channel (+k)");
-	else if (channel.getLimit() > 0 && channel.memberCount() >= channel.getLimit())
+		return false;
+	}
+	if (channel.getLimit() > 0 && channel.memberCount() >= channel.getLimit())
+	{
 		reply(client, ERR_CHANNELISFULL, channel.getName() + " :Cannot join channel (+l)");
-	else
-		return true;
-	return false;
+		return false;
+	}
+	return true;
 }
 
 // La liste des membres : un 353 avec les pseudos, puis un 366 qui marque la fin.

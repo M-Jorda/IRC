@@ -196,6 +196,17 @@ server rebuilds `command` before handing it to the IRC half.
 Every generated part is tested, and the student goes through it with Claude block by block
 to be able to explain it during the evaluation.
 
-**IRC half (alearroy).**
+**IRC half (alearroy).** An AI assistant (Claude, Anthropic) was used throughout this half:
 
-<!-- TODO (alearroy): how AI was used for the IRC half (tasks and parts of the project). -->
+- **Design**: the student decided how the half is organised (one file per command, a plain
+  `if` chain rather than a table of function pointers, which commands are supported) and used
+  the assistant to understand the protocol (RFC 2812, what irssi sends on its own) and to
+  split the work into small tasks.
+- **Code and tests**: the code was produced with the assistant from that plan, one task at a
+  time, each with its tests written first, then read and merged through pull requests.
+- **Checks**: `valgrind`, a scripted scenario on raw sockets, a session with two real irssi
+  clients, and a review pass that led to several fixes.
+- **Documentation**: help writing the "IRC logic" section of this README.
+
+Every part is tested, and the student goes through the code command by command to be able
+to explain it during the evaluation.

@@ -72,8 +72,10 @@ into a `Message`, the matching `cmdXxx` method runs (one command per file in
   `464`, an `ERROR` line, and is disconnected. Until then every command other than `PASS`,
   `NICK`, `USER` and `QUIT` is answered with `451`. `CAP` and `PONG` are silently ignored.
 - **Names**: a nickname is 1 to 30 characters (letters, digits, `-` and ``[]\`_^{|}``; no digit
-  or `-` first); a channel name starts with `#` and is at most 50 characters. Both are compared
-  without case: `Alice` and `alice` are the same nickname, `#Chan` and `#chan` the same channel.
+  or `-` first); a channel name starts with `#` and is at most 50 characters, without space,
+  comma or control character. Both are compared without case: `Alice` and `alice` are the same
+  nickname, `#Chan` and `#chan` the same channel. The username given by `USER` is 1 to 30
+  characters, without `!`, `@`, space or control character.
 - **Channels** (`Channel`): a channel is created by the first `JOIN` and its creator becomes
   operator; it is deleted when its last member leaves. A channel keeps `Client*` pointers to
   its members, operators and invited clients, and a client is removed from all of them before

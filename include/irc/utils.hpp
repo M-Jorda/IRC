@@ -17,7 +17,11 @@ std::vector<std::string>	splitList(const std::string& list);
 // ensuite les chiffres et '-' sont aussi admis.
 bool						isValidNick(const std::string& nick);
 
-// Commence par '#', 2 à 50 caractères, sans espace, virgule ni caractère 7.
+// Commence par '#', 2 à 50 caractères, sans espace, virgule ni caractère de contrôle.
 bool						isValidChannelName(const std::string& name);
+
+// Le nom donné par USER : 1 à 30 caractères, sans espace ni caractère de contrôle,
+// et sans '!' ni '@', qui séparent les parties du préfixe "nick!user@host".
+bool						isValidUser(const std::string& user);
 
 #endif

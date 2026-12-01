@@ -74,6 +74,7 @@ private:
 
 	// MODE (mode.cpp)
 	void	applyModes(Client& client, Channel& channel, const Message& msg);
+	void	applyFlag(Channel& channel, char letter, ModeRun& run);
 	void	applyKey(Client& client, Channel& channel, const Message& msg, ModeRun& run);
 	void	applyLimit(Client& client, Channel& channel, const Message& msg, ModeRun& run);
 	void	applyOperator(Client& client, Channel& channel, const Message& msg, ModeRun& run);

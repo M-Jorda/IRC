@@ -12,5 +12,6 @@ void	testRegistration();
 void	testJoin();
 void	testPartQuit();
 void	testPrivmsg();
+void	testTopic();
 
 #endif

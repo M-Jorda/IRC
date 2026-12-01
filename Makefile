@@ -9,7 +9,8 @@ SRCS_NETWORK	= src/network/Server.cpp src/network/Client.cpp
 SRCS_IRC		= src/irc/CommandHandler.cpp \
 				  src/irc/Channel.cpp \
 				  src/irc/Message.cpp \
-				  src/irc/utils.cpp
+				  src/irc/utils.cpp \
+				  src/irc/commands/ping.cpp
 
 SRCS		= src/main.cpp $(SRCS_NETWORK) $(SRCS_IRC)
 OBJS		= $(SRCS:src/%.cpp=obj/%.o)

@@ -1,16 +1,11 @@
 #include "irc/CommandHandler.hpp"
 
-#include <map>
-#include <sstream>
-
+#include "irc/Replies.hpp"
 #include "network/Client.hpp"
 #include "network/Server.hpp"
 
-// BOUCHON (voir CommandHandler.hpp) : diffuse chaque ligne à tous les clients connectés ;
-// "QUIT" envoie un ERROR puis demande la déconnexion. Sert à tester la moitié A avec nc.
-
 CommandHandler::CommandHandler(Server& server)
-	: _server(server)
+	: _server(server), _channels()
 {
 }
 
@@ -18,24 +13,46 @@ CommandHandler::~CommandHandler()
 {
 }
 
-void	CommandHandler::handleLine(Client& c, const std::string& line)
+// Le point d'entrée : une ligne reçue devient un Message, puis on choisit quoi en faire.
+void	CommandHandler::handleLine(Client& client, const std::string& line)
 {
-	if (line == "QUIT")
+	Message				msg(line);
+	const std::string&	command = msg.getCommand();
+
+	// Rien à répondre : ligne sans commande, négociation d'irssi (CAP), réponse à un PING (PONG).
+	if (command.empty() || command == "CAP" || command == "PONG")
+		return;
+	// Tout le reste demande d'être enregistré (PASS + NICK + USER acceptés).
+	if (!client.isRegistered())
 	{
-		c.queue("ERROR :Closing link\r\n");
-		_server.disconnect(c);
+		reply(client, ERR_NOTREGISTERED, ":You have not registered");
 		return;
 	}
-
-	std::ostringstream	msg;
-	msg << "[" << c.getHost() << " fd " << c.getFd() << "] " << line << "\r\n";
-
-	std::map<int, Client>&	clients = _server.getClients();
-	for (std::map<int, Client>::iterator it = clients.begin(); it != clients.end(); ++it)
-		it->second.queue(msg.str());
+	dispatchRegistered(client, msg);
 }
 
-void	CommandHandler::handleDisconnect(Client& c)
+// Les commandes réservées aux clients enregistrés : une simple suite de if.
+void	CommandHandler::dispatchRegistered(Client& client, const Message& msg)
 {
-	(void)c;
+	const std::string&	command = msg.getCommand();
+
+	if (command == "PING")
+		cmdPing(client, msg);
+	else
+		reply(client, ERR_UNKNOWNCOMMAND, command + " :Unknown command");
+}
+
+void	CommandHandler::handleDisconnect(Client& client)
+{
+	(void)client;
+}
+
+// Une réponse numérique : ":ircserv <code> <pseudo> <texte>". Sans pseudo, on met "*".
+void	CommandHandler::reply(Client& client, const std::string& code, const std::string& text) const
+{
+	std::string	nick = client.getNick();
+
+	if (nick.empty())
+		nick = "*";
+	client.queue(std::string(":") + SERVER_NAME + " " + code + " " + nick + " " + text + "\r\n");
 }

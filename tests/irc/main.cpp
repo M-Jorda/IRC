@@ -9,6 +9,7 @@ int	main()
 	testUtils();
 	testChannel();
 	testDispatch();
+	testLineLimit();
 	testRegistration();
 	testJoin();
 	testPartQuit();

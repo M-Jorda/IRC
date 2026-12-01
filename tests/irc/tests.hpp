@@ -4,5 +4,7 @@
 // Une fonction par fichier test_*.cpp, appelée par main.cpp.
 void	testFakeServer();
 void	testClientFields();
+void	testMessage();
+void	testUtils();
 
 #endif

@@ -10,5 +10,6 @@ int	main()
 	testChannel();
 	testDispatch();
 	testRegistration();
+	testJoin();
 	return testSummary();
 }

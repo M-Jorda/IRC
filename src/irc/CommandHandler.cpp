@@ -1,6 +1,7 @@
 #include "irc/CommandHandler.hpp"
 
 #include <cstddef>
+#include <vector>
 
 #include "irc/Replies.hpp"
 #include "irc/utils.hpp"
@@ -25,13 +26,15 @@ void	CommandHandler::handleLine(Client& client, const std::string& line)
 	// Rien à répondre : ligne sans commande, négociation d'irssi (CAP), réponse à un PING (PONG).
 	if (command.empty() || command == "CAP" || command == "PONG")
 		return;
-	// Toujours permises : c'est avec ces commandes qu'on s'enregistre.
+	// Toujours permises : s'enregistrer, ou partir.
 	if (command == "PASS")
 		cmdPass(client, msg);
 	else if (command == "NICK")
 		cmdNick(client, msg);
 	else if (command == "USER")
 		cmdUser(client, msg);
+	else if (command == "QUIT")
+		cmdQuit(client, msg);
 	// Tout le reste demande d'être enregistré (PASS + NICK + USER acceptés).
 	else if (!client.isRegistered())
 		reply(client, ERR_NOTREGISTERED, ":You have not registered");
@@ -48,13 +51,66 @@ void	CommandHandler::dispatchRegistered(Client& client, const Message& msg)
 		cmdPing(client, msg);
 	else if (command == "JOIN")
 		cmdJoin(client, msg);
+	else if (command == "PART")
+		cmdPart(client, msg);
 	else
 		reply(client, ERR_UNKNOWNCOMMAND, command + " :Unknown command");
 }
 
+// A appelle cette méthode une fois pour chaque client qui part, quelle que soit la raison.
+// Après un QUIT, le client n'a déjà plus aucun canal : rien n'est envoyé.
 void	CommandHandler::handleDisconnect(Client& client)
 {
-	(void)client;
+	leaveAllChannels(client, "Connection closed");
+}
+
+// Les autres clients qui partagent au moins un canal avec celui-ci.
+// Un std::set garantit que chacun n'y est qu'une fois, même avec plusieurs canaux en commun.
+std::set<Client*>	CommandHandler::peersOf(Client& client)
+{
+	std::set<Client*>	peers;
+
+	for (std::map<std::string, Channel>::iterator it = _channels.begin(); it != _channels.end(); ++it)
+	{
+		const std::vector<Client*>&	members = it->second.getMembers();
+
+		if (it->second.isMember(&client))
+			peers.insert(members.begin(), members.end());
+	}
+	peers.erase(&client);
+	return peers;
+}
+
+// Le client quitte le serveur : ceux qui le voyaient reçoivent un QUIT, puis il est
+// effacé de TOUS les canaux (il peut être seulement invité dans certains).
+void	CommandHandler::leaveAllChannels(Client& client, const std::string& reason)
+{
+	const std::string	line = ":" + prefix(client) + " QUIT :" + reason + "\r\n";
+	std::set<Client*>	peers = peersOf(client);
+
+	for (std::set<Client*>::iterator peer = peers.begin(); peer != peers.end(); ++peer)
+		(*peer)->queue(line);
+
+	// Supprimer pendant le parcours d'une map : erase(it++) avance AVANT que l'élément
+	// disparaisse. Un erase(it) suivi de ++it utiliserait un itérateur détruit.
+	std::map<std::string, Channel>::iterator	it = _channels.begin();
+	while (it != _channels.end())
+	{
+		it->second.remove(&client);
+		if (it->second.isEmpty())
+			_channels.erase(it++);
+		else
+			++it;
+	}
+}
+
+// Un canal sans membre n'existe plus : le prochain qui y entre le recrée et en devient opérateur.
+void	CommandHandler::eraseIfEmpty(const std::string& name)
+{
+	Channel*	channel = findChannel(name);
+
+	if (channel != NULL && channel->isEmpty())
+		_channels.erase(toLower(name));
 }
 
 // Une réponse numérique : ":ircserv <code> <pseudo> <texte>". Sans pseudo, on met "*".

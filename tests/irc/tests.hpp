@@ -10,5 +10,6 @@ void	testChannel();
 void	testDispatch();
 void	testRegistration();
 void	testJoin();
+void	testPartQuit();
 
 #endif

@@ -59,6 +59,8 @@ void	CommandHandler::dispatchRegistered(Client& client, const Message& msg)
 		cmdTopic(client, msg);
 	else if (command == "INVITE")
 		cmdInvite(client, msg);
+	else if (command == "KICK")
+		cmdKick(client, msg);
 	else
 		reply(client, ERR_UNKNOWNCOMMAND, command + " :Unknown command");
 }

@@ -14,5 +14,6 @@ void	testPartQuit();
 void	testPrivmsg();
 void	testTopic();
 void	testInvite();
+void	testKick();
 
 #endif

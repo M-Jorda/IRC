@@ -15,5 +15,6 @@ int	main()
 	testPrivmsg();
 	testTopic();
 	testInvite();
+	testKick();
 	return testSummary();
 }

@@ -35,6 +35,12 @@ Client&	Server::addClient(int fd, const std::string& host)
 	return _clients[fd];
 }
 
+// Après cet appel, tout Client* gardé vers cette fiche pointe dans le vide.
+void	Server::removeClient(int fd)
+{
+	_clients.erase(fd);
+}
+
 bool	Server::wasDisconnected(int fd) const
 {
 	return _disconnected.find(fd) != _disconnected.end();

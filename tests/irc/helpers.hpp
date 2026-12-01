@@ -20,6 +20,7 @@ public:
 	Client&	login(int fd, const std::string& nick);			// connect + PASS/NICK/USER, puis vide sa file
 	void	line(Client& client, const std::string& text);	// handler.handleLine(client, text)
 	void	clear();										// vide la file de tous les clients
+	void	drop(Client& client);							// départ complet : handleDisconnect, puis la fiche est détruite
 
 	Server			server;
 	CommandHandler	handler;

@@ -11,5 +11,6 @@ int	main()
 	testDispatch();
 	testRegistration();
 	testJoin();
+	testPartQuit();
 	return testSummary();
 }

@@ -47,11 +47,9 @@ void	CommandHandler::sendPrivmsg(Client& from, const std::string& target, const 
 			channel->broadcast(start + channel->getName() + " :" + text + "\r\n", &from);
 		return;
 	}
-	Client*	to = findClient(target);
+	Client*	to = findRegistered(target);
 
-	// Un client qui n'a pas fini de s'enregistrer n'a pas encore prouvé qu'il connaît
-	// le mot de passe : pour les autres, il n'existe pas.
-	if (to == NULL || !to->isRegistered())
+	if (to == NULL)
 		reply(from, ERR_NOSUCHNICK, target + " :No such nick/channel");
 	else
 		to->queue(start + target + " :" + text + "\r\n");

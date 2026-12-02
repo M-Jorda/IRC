@@ -25,6 +25,10 @@ void	testKick()
 	CHECK_EQ(sent(alice), ":ircserv 401 alice ghost :No such nick/channel\r\n");
 	w.line(alice, "KICK #chan carol");
 	CHECK_EQ(sent(alice), ":ircserv 441 alice carol #chan :They aren't on that channel\r\n");
+	Client&	dave = w.connect(7);						// a un pseudo, mais n'est pas enregistré :
+	w.line(dave, "NICK dave");							// pour les autres, il n'existe pas
+	w.line(alice, "KICK #chan dave");
+	CHECK_EQ(sent(alice), ":ircserv 401 alice dave :No such nick/channel\r\n");
 
 	w.line(alice, "KICK #chan bob :spam");				// la victime reçoit aussi le message
 	CHECK_EQ(sent(alice), ":alice!alice@127.0.0.1 KICK #chan bob :spam\r\n");

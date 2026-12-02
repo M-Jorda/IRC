@@ -64,15 +64,18 @@ into a `Message`, the matching `cmdXxx` method runs (one command per file in
 - **Parsing** (`Message`): an optional `:prefix` is skipped, the command is upper-cased
   (`join` and `JOIN` are the same), and the parameters are split on spaces. A parameter that
   starts with `:` takes the rest of the line, spaces included. Anything after a stray `\r` or
-  `\n` is dropped, so one line can never hide a second command.
-- **Registration**: `PASS`, `NICK` and `USER` may arrive in any order. As soon as the client
-  has a nickname and a username the password is checked: if it is correct the client receives
+  `\n` is dropped, so one line can never hide a second command. A line longer than 510
+  characters (the RFC 2812 limit of 512 bytes with `\r\n`) is cut.
+- **Registration**: `PASS` comes first, then `NICK` and `USER` in either order. As soon as the
+  client has a nickname and a username the password is checked: if it is correct the client receives
   the welcome numerics (`001` to `004`) and the MOTD; if it is wrong or missing it receives
   `464`, an `ERROR` line, and is disconnected. Until then every command other than `PASS`,
   `NICK`, `USER` and `QUIT` is answered with `451`. `CAP` and `PONG` are silently ignored.
 - **Names**: a nickname is 1 to 30 characters (letters, digits, `-` and ``[]\`_^{|}``; no digit
-  or `-` first); a channel name starts with `#` and is at most 50 characters. Both are compared
-  without case: `Alice` and `alice` are the same nickname, `#Chan` and `#chan` the same channel.
+  or `-` first); a channel name starts with `#` and is at most 50 characters, without space,
+  comma or control character. Both are compared without case: `Alice` and `alice` are the same
+  nickname, `#Chan` and `#chan` the same channel. The username given by `USER` is 1 to 30
+  characters, without `!`, `@`, space or control character.
 - **Channels** (`Channel`): a channel is created by the first `JOIN` and its creator becomes
   operator; it is deleted when its last member leaves. A channel keeps `Client*` pointers to
   its members, operators and invited clients, and a client is removed from all of them before

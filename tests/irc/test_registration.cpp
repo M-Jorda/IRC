@@ -76,6 +76,9 @@ void	testRegistration()
 		CHECK_EQ(sent(alice), ":ircserv 432 * 1abc :Erroneous nickname\r\n");
 		w.line(alice, "USER alice 0 *");
 		CHECK_EQ(sent(alice), ":ircserv 461 * USER :Not enough parameters\r\n");
+		w.line(alice, "USER root@irc.42.fr 0 * :x");		// nom d'utilisateur refusé, rien n'est retenu
+		CHECK_EQ(sent(alice), ":ircserv 461 * USER :Your username is not valid\r\n");
+		CHECK_EQ(alice.getUser(), "");
 	}
 	{	// pseudo déjà pris, casse ignorée ; changement de pseudo
 		World	w;

@@ -94,3 +94,36 @@ void	testPartQuit()
 		CHECK_EQ(sent(carol), "");
 	}
 }
+
+// Le client est vraiment détruit après son départ, comme avec le vrai Server.
+// Si un canal gardait un pointeur vers lui, la suite s'en servirait : valgrind
+// (make leaks) le verrait, et un nouveau client pourrait hériter de ses droits.
+void	testClientDestroyed()
+{
+	World	w;
+	Client&	alice = w.login(4, "alice");
+	Client&	bob = w.login(5, "bob");
+	Client&	carol = w.login(6, "carol");
+	w.line(alice, "JOIN #chan");						// alice est opératrice
+	w.line(bob, "JOIN #chan");
+	w.line(alice, "MODE #chan +i");
+	w.line(alice, "INVITE carol #chan");				// carol est seulement invitée
+	w.clear();
+
+	w.drop(carol);										// personne ne la voyait : rien n'est annoncé
+	CHECK_EQ(sent(bob), "");
+	Client&	dave = w.login(6, "dave");					// un nouveau client n'hérite pas de l'invitation
+	w.line(dave, "JOIN #chan");
+	CHECK_EQ(sent(dave), ":ircserv 473 dave #chan :Cannot join channel (+i)\r\n");
+
+	w.drop(alice);										// l'opératrice disparaît
+	CHECK_EQ(sent(bob), ":alice!alice@127.0.0.1 QUIT :Connection closed\r\n");
+	Client&	erin = w.login(4, "erin");					// un nouveau client n'hérite pas du rôle d'opérateur
+	w.line(erin, "KICK #chan bob");
+	CHECK_EQ(sent(erin), ":ircserv 442 erin #chan :You're not on that channel\r\n");
+
+	w.line(bob, "PRIVMSG #chan :encore la");			// le canal parcourt ses membres sans alice
+	w.line(bob, "WHO #chan");
+	CHECK_EQ(sent(bob), ":ircserv 352 bob #chan bob 127.0.0.1 ircserv bob H :0 Real bob\r\n"
+		":ircserv 315 bob #chan :End of WHO list\r\n");
+}

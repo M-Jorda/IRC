@@ -27,7 +27,7 @@ void	CommandHandler::cmdKick(Client& client, const Message& msg)
 		return;
 	}
 	Channel*	channel = findChannel(params[0]);
-	Client*		target = findClient(params[1]);
+	Client*		target = findRegistered(params[1]);
 
 	if (channel == NULL)
 		reply(client, ERR_NOSUCHCHANNEL, params[0] + " :No such channel");
@@ -38,7 +38,8 @@ void	CommandHandler::cmdKick(Client& client, const Message& msg)
 	else if (target == NULL)
 		reply(client, ERR_NOSUCHNICK, params[1] + " :No such nick/channel");
 	else if (!channel->isMember(target))
-		reply(client, ERR_USERNOTINCHANNEL, target->getNick() + " " + channel->getName() + " :They aren't on that channel");
+		reply(client, ERR_USERNOTINCHANNEL, target->getNick() + " " + channel->getName()
+			+ " :They aren't on that channel");
 	else
 	{
 		channel->broadcast(":" + prefix(client) + " KICK " + channel->getName() + " "

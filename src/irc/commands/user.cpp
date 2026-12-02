@@ -1,6 +1,7 @@
 #include "irc/CommandHandler.hpp"
 
 #include "irc/Replies.hpp"
+#include "irc/utils.hpp"
 #include "network/Client.hpp"
 #include "network/Server.hpp"
 
@@ -16,6 +17,11 @@ void	CommandHandler::cmdUser(Client& client, const Message& msg)
 	if (client.isRegistered())
 	{
 		reply(client, ERR_ALREADYREGISTRED, ":Unauthorized command (already registered)");
+		return;
+	}
+	if (!isValidUser(msg.getParams()[0]))
+	{
+		reply(client, ERR_NEEDMOREPARAMS, "USER :Your username is not valid");
 		return;
 	}
 	client.setUser(msg.getParams()[0]);

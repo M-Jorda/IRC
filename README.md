@@ -57,8 +57,59 @@ IRC and never touches a socket. Design decisions shared by both halves are recor
 
 ### IRC logic
 
-<!-- TODO (alearroy): overview of the IRC half — parsing, registration, channels, supported
-commands and modes, numeric replies. -->
+The network half hands every complete line to `CommandHandler::handleLine`. The line is split
+into a `Message`, the matching `cmdXxx` method runs (one command per file in
+`src/irc/commands/`), and the answers are queued with `Client::queue`.
+
+- **Parsing** (`Message`): an optional `:prefix` is skipped, the command is upper-cased
+  (`join` and `JOIN` are the same), and the parameters are split on spaces. A parameter that
+  starts with `:` takes the rest of the line, spaces included. Anything after a stray `\r` or
+  `\n` is dropped, so one line can never hide a second command.
+- **Registration**: `PASS`, `NICK` and `USER` may arrive in any order. As soon as the client
+  has a nickname and a username the password is checked: if it is correct the client receives
+  the welcome numerics (`001` to `004`) and the MOTD; if it is wrong or missing it receives
+  `464`, an `ERROR` line, and is disconnected. Until then every command other than `PASS`,
+  `NICK`, `USER` and `QUIT` is answered with `451`. `CAP` and `PONG` are silently ignored.
+- **Names**: a nickname is 1 to 30 characters (letters, digits, `-` and ``[]\`_^{|}``; no digit
+  or `-` first); a channel name starts with `#` and is at most 50 characters. Both are compared
+  without case: `Alice` and `alice` are the same nickname, `#Chan` and `#chan` the same channel.
+- **Channels** (`Channel`): a channel is created by the first `JOIN` and its creator becomes
+  operator; it is deleted when its last member leaves. A channel keeps `Client*` pointers to
+  its members, operators and invited clients, and a client is removed from all of them before
+  it is destroyed.
+- **A client that vanishes** without `QUIT` (closed terminal, `kill -9`, network error) leaves
+  all its channels: the clients that shared a channel with it receive one `QUIT` line.
+- **Numeric replies** follow RFC 2812 and are named in `include/irc/Replies.hpp`. An unknown
+  command is answered with `421`.
+
+| Command | What it does |
+|---|---|
+| `PASS <password>` | gives the connection password |
+| `NICK <nickname>` | chooses or changes the nickname |
+| `USER <user> 0 * :<real name>` | gives the username and real name |
+| `PING <token>` | answered with `PONG` |
+| `JOIN <#chan>{,<#chan>} [<key>{,<key>}]` | enters (or creates) one or several channels |
+| `PART <#chan>{,<#chan>} [:<reason>]` | leaves channels |
+| `PRIVMSG <target>{,<target>} :<text>` | sends a message to a nickname or to a channel |
+| `TOPIC <#chan> [:<topic>]` | shows or changes the topic (an empty topic clears it) |
+| `INVITE <nickname> <#chan>` | invites a client into a channel |
+| `KICK <#chan> <nickname> [:<reason>]` | operator only: removes a member from a channel |
+| `MODE <#chan> [<modes> [<params>]]` | shows the channel modes, or changes them (operator only) |
+| `WHO <#chan>` | lists the members of a channel (irssi sends it after every `JOIN`) |
+| `QUIT [:<reason>]` | leaves the server |
+
+| Mode | Parameter | Effect |
+|---|---|---|
+| `i` | none | invite-only: `JOIN` needs an `INVITE`, and only operators may invite |
+| `t` | none | only operators may change the topic |
+| `k` | `+k <key>` | `JOIN` needs the key |
+| `o` | `+o` / `-o <nickname>` | gives or takes channel operator status |
+| `l` | `+l <number>` | at most `<number>` members |
+
+Several modes can be given at once, for example `MODE #chan +k-l+o secret bob`.
+
+**Not supported**: `NOTICE`, `NAMES`, `LIST`, `WHOIS`, `AWAY`, `OPER`, user modes, bans,
+`JOIN 0`, several targets in one `KICK`, and the bonus part (bot, file transfer).
 
 ## Instructions
 

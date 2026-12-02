@@ -5,5 +5,7 @@ int	main()
 {
 	testFakeServer();
 	testClientFields();
+	testMessage();
+	testUtils();
 	return testSummary();
 }

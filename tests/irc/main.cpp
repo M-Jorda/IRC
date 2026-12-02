@@ -16,5 +16,7 @@ int	main()
 	testTopic();
 	testInvite();
 	testKick();
+	testMode();
+	testModeRules();
 	return testSummary();
 }

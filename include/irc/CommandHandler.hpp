@@ -66,6 +66,7 @@ private:
 
 	// Canaux
 	void				joinChannel(Client& client, const std::string& name, const std::string& key);
+	bool				canJoin(Client& client, const Channel& channel, const std::string& key);
 	void				sendNames(Client& client, const Channel& channel);
 	void				sendPrivmsg(Client& from, const std::string& target, const std::string& text);
 	void				leaveAllChannels(Client& client, const std::string& reason);
@@ -74,6 +75,7 @@ private:
 
 	// MODE (mode.cpp)
 	void	applyModes(Client& client, Channel& channel, const Message& msg);
+	void	applyFlag(Channel& channel, char letter, ModeRun& run);
 	void	applyKey(Client& client, Channel& channel, const Message& msg, ModeRun& run);
 	void	applyLimit(Client& client, Channel& channel, const Message& msg, ModeRun& run);
 	void	applyOperator(Client& client, Channel& channel, const Message& msg, ModeRun& run);

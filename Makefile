@@ -13,6 +13,7 @@ SRCS_IRC		= src/irc/CommandHandler.cpp \
 				  src/irc/commands/invite.cpp \
 				  src/irc/commands/join.cpp \
 				  src/irc/commands/kick.cpp \
+				  src/irc/commands/mode.cpp \
 				  src/irc/commands/nick.cpp \
 				  src/irc/commands/part.cpp \
 				  src/irc/commands/pass.cpp \

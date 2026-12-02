@@ -35,7 +35,6 @@ void	CommandHandler::cmdJoin(Client& client, const Message& msg)
 // et celui qui le crée en devient l'opérateur.
 void	CommandHandler::joinChannel(Client& client, const std::string& name, const std::string& key)
 {
-	(void)key;	// aucun mode de canal n'est encore vérifié à l'entrée
 	if (!isValidChannelName(name))
 	{
 		reply(client, ERR_NOSUCHCHANNEL, name + " :No such channel");
@@ -49,7 +48,8 @@ void	CommandHandler::joinChannel(Client& client, const std::string& name, const 
 		_channels[toLower(name)] = Channel(name);
 		channel = &_channels[toLower(name)];
 	}
-	if (channel->isMember(&client))
+	// Canal existant : rien à faire si on y est déjà, et ses modes peuvent refuser l'entrée.
+	else if (channel->isMember(&client) || !canJoin(client, *channel, key))
 		return;
 	channel->addMember(&client);
 	if (isNew)
@@ -60,6 +60,21 @@ void	CommandHandler::joinChannel(Client& client, const std::string& name, const 
 	if (!channel->getTopic().empty())
 		reply(client, RPL_TOPIC, channel->getName() + " :" + channel->getTopic());
 	sendNames(client, *channel);
+}
+
+// Les modes qui filtrent l'entrée, dans l'ordre : +i (invitation), +k (clé), +l (limite).
+// Si l'un d'eux refuse le client, il reçoit l'erreur correspondante et on renvoie false.
+bool	CommandHandler::canJoin(Client& client, const Channel& channel, const std::string& key)
+{
+	if (channel.isInviteOnly() && !channel.isInvited(&client))
+		reply(client, ERR_INVITEONLYCHAN, channel.getName() + " :Cannot join channel (+i)");
+	else if (!channel.getKey().empty() && channel.getKey() != key)
+		reply(client, ERR_BADCHANNELKEY, channel.getName() + " :Cannot join channel (+k)");
+	else if (channel.getLimit() > 0 && channel.memberCount() >= channel.getLimit())
+		reply(client, ERR_CHANNELISFULL, channel.getName() + " :Cannot join channel (+l)");
+	else
+		return true;
+	return false;
 }
 
 // La liste des membres : un 353 avec les pseudos, puis un 366 qui marque la fin.

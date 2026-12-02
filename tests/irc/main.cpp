@@ -18,5 +18,6 @@ int	main()
 	testKick();
 	testMode();
 	testModeRules();
+	testWho();
 	return testSummary();
 }

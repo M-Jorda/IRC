@@ -13,5 +13,8 @@ int	main()
 	testJoin();
 	testPartQuit();
 	testPrivmsg();
+	testTopic();
+	testInvite();
+	testKick();
 	return testSummary();
 }

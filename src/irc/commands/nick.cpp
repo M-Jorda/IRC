@@ -1,10 +1,19 @@
 #include "irc/CommandHandler.hpp"
 
 #include <cstddef>
+#include <set>
 
 #include "irc/Replies.hpp"
 #include "irc/utils.hpp"
 #include "network/Client.hpp"
+
+// Envoie la même ligne au client et à ceux qui partagent un canal avec lui.
+static void	announce(Client& client, const std::set<Client*>& peers, const std::string& line)
+{
+	client.queue(line);
+	for (std::set<Client*>::const_iterator it = peers.begin(); it != peers.end(); ++it)
+		(*it)->queue(line);
+}
 
 // NICK <pseudo> : choisir son pseudo (avant l'enregistrement) ou en changer (après).
 void	CommandHandler::cmdNick(Client& client, const Message& msg)
@@ -29,9 +38,9 @@ void	CommandHandler::cmdNick(Client& client, const Message& msg)
 		reply(client, ERR_NICKNAMEINUSE, nick + " :Nickname is already in use");
 		return;
 	}
-	// Un client enregistré est prévenu du changement, sous son ancien pseudo.
+	// Un client enregistré voit son changement, sous son ancien pseudo, comme ses voisins.
 	if (client.isRegistered())
-		client.queue(":" + prefix(client) + " NICK :" + nick + "\r\n");
+		announce(client, peersOf(client), ":" + prefix(client) + " NICK :" + nick + "\r\n");
 	client.setNick(nick);
 	tryRegister(client);	// sans effet s'il est déjà enregistré
 }

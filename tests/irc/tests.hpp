@@ -9,5 +9,8 @@ void	testUtils();
 void	testChannel();
 void	testDispatch();
 void	testRegistration();
+void	testJoin();
+void	testPartQuit();
+void	testPrivmsg();
 
 #endif

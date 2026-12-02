@@ -10,9 +10,13 @@ SRCS_IRC		= src/irc/CommandHandler.cpp \
 				  src/irc/Channel.cpp \
 				  src/irc/Message.cpp \
 				  src/irc/utils.cpp \
+				  src/irc/commands/join.cpp \
 				  src/irc/commands/nick.cpp \
+				  src/irc/commands/part.cpp \
 				  src/irc/commands/pass.cpp \
 				  src/irc/commands/ping.cpp \
+				  src/irc/commands/privmsg.cpp \
+				  src/irc/commands/quit.cpp \
 				  src/irc/commands/user.cpp
 
 SRCS		= src/main.cpp $(SRCS_NETWORK) $(SRCS_IRC)

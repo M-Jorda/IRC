@@ -6,5 +6,6 @@ void	testFakeServer();
 void	testClientFields();
 void	testMessage();
 void	testUtils();
+void	testChannel();
 
 #endif

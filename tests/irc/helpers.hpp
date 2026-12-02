@@ -3,9 +3,26 @@
 
 #include <string>
 
+#include "irc/CommandHandler.hpp"
 #include "network/Client.hpp"
+#include "network/Server.hpp"
 
 // Renvoie ce qui a été mis en file pour ce client, puis vide la file.
 std::string	sent(Client& client);
+
+// Un serveur factice (mot de passe "secret") et son CommandHandler.
+class World
+{
+public:
+	World();
+
+	Client&	connect(int fd);								// nouveau client, host "127.0.0.1", non enregistré
+	Client&	login(int fd, const std::string& nick);			// connect + PASS/NICK/USER, puis vide sa file
+	void	line(Client& client, const std::string& text);	// handler.handleLine(client, text)
+	void	clear();										// vide la file de tous les clients
+
+	Server			server;
+	CommandHandler	handler;
+};
 
 #endif

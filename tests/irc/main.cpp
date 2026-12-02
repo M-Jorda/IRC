@@ -8,5 +8,7 @@ int	main()
 	testMessage();
 	testUtils();
 	testChannel();
+	testDispatch();
+	testRegistration();
 	return testSummary();
 }

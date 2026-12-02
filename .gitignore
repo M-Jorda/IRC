@@ -10,3 +10,6 @@ ircserv
 # fichiers fournis
 en.subject.pdf
 bircd.tar.gz
+
+# tests de la moitié B
+tests/irc/run_tests

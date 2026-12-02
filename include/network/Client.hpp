@@ -35,7 +35,17 @@ public:
 	bool				isClosing() const;
 	bool				isDead() const;
 
-	// ---- Champs de la moitié B : à ajouter par B (nick, user, realname, enregistrement) ----
+	// ---- Champs de la moitié B : ce que la logique IRC retient sur chaque client ----
+	const std::string&	getNick() const;
+	void				setNick(const std::string& nick);
+	const std::string&	getUser() const;
+	void				setUser(const std::string& user);
+	const std::string&	getRealname() const;
+	void				setRealname(const std::string& realname);
+	bool				isPassOk() const;		// le bon mot de passe a été donné (PASS)
+	void				setPassOk(bool ok);
+	bool				isRegistered() const;	// PASS + NICK + USER acceptés : le client peut tout faire
+	void				setRegistered(bool registered);
 
 private:
 	int			_fd;
@@ -44,6 +54,13 @@ private:
 	std::string	_outBuf;	// octets à envoyer quand poll dira POLLOUT
 	bool		_closing;	// Server le retirera dès que _outBuf sera vide
 	bool		_dead;		// connexion inutilisable : plus rien à envoyer
+
+	// Moitié B. Vides et false tant que le client n'a rien envoyé.
+	std::string	_nick;
+	std::string	_user;
+	std::string	_realname;
+	bool		_passOk;
+	bool		_registered;
 };
 
 #endif

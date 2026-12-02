@@ -69,6 +69,10 @@ Légende : ✅ décidé · ❓ à trancher · 🤝 à valider ensemble
   Pour toi : `getFd()`, `getHost()`, `queue(msg)`. Le reste (`appendInput`, `extractLine`, `markClosing`, `kill`…)
   est réservé à `Server`, n'y touche pas. Tu ajoutes tes champs et leurs accesseurs sous le commentaire
   « Champs de la moitié B », et tu complètes le constructeur de copie et `operator=` avec tes champs.
+- **Réponse de B (2026-11-30)** : fait (PR `irc/banc-de-test`). Champs ajoutés : pseudo, user, realname,
+  « mot de passe bon », « enregistré », avec `getNick`/`setNick`, `getUser`/`setUser`,
+  `getRealname`/`setRealname`, `isPassOk`/`setPassOk`, `isRegistered`/`setRegistered`. Les deux constructeurs,
+  la copie et `operator=` sont complétés. Je n'ai touché à rien d'autre dans `Client`.
 
 ### 🤝 Q-4 — Interface A ↔ B
 ```cpp
@@ -202,6 +206,25 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
     détruit de toute façon).
   - Interdit à B : ajouter ou retirer des éléments dans `getClients()` (seul `Server` le fait).
 
+### 🤝 B-4 — Les commandes dans `src/irc/commands/`
+- `CommandHandler` aura une méthode par commande (`cmdJoin`, `cmdKick`…). Pour garder des fichiers courts, chaque
+  méthode est définie dans son propre fichier : `src/irc/commands/join.cpp`, `kick.cpp`, etc. Il n'y a toujours
+  qu'un seul `.hpp` : `include/irc/CommandHandler.hpp`.
+- C'est un écart à la règle « une classe = un `.hpp` + un `.cpp` » de `REPARTITION.md`, limité au dossier de B.
+- **Ce que ça change pour A** : rien dans ton code. `SRCS_IRC` aura une ligne par fichier.
+- **Question pour A** : ça te va ?
+
+### 🤝 B-5 — Les tests de B
+- Ils sont dans `tests/irc/` et se lancent avec `make -C tests/irc test` (`make -C tests/irc leaks` pour valgrind).
+  Ils ont leur propre Makefile : le Makefile commun n'est pas touché.
+- Ils compilent le vrai `Client` et le code de `src/irc/`, avec un **faux `Server`**
+  (`tests/irc/fakes/network/Server.hpp`) : les mêmes méthodes « pour la moitié B », aucun socket.
+- **Ce que ça change pour A** : si tu changes `getPassword`, `getClients` ou `disconnect`, ou les méthodes de
+  `Client` que j'utilise (`getFd`, `getHost`, `queue`, et `getOutput`/`consumeOutput` dans les tests seulement),
+  préviens-moi : le faux serveur doit suivre.
+- **Proposition de B** : ne pas mettre `tests/` sur le dépôt de l'école (sujet, chap. VII : les programmes de
+  test ne sont ni rendus ni notés). Ils restent sur GitHub. **Question pour A** : d'accord ?
+
 ## Historique
 
 | date | qui | quoi |
@@ -213,3 +236,4 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
 | 2026-11-16 | A | A-3 : format garanti de l'adresse ; Q-3 : `Client` copiable, destructeur sans `close` ; Q-4 : `handleLine` reçoit le `Server` ; Q-6 : PR du code partagé approuvée par l'autre |
 | 2026-11-30 | B | réponses à Q-1 … Q-6 ; décisions B-1 (classe `CommandHandler`), B-2 (`Client*` dans les canaux), B-3 (`handleDisconnect`) |
 | 2026-11-30 | A | B-1, B-3 acceptés : `Server` possède le `CommandHandler`, règles de destruction ; Q-3 : partie A de `Client.hpp` écrite ; Q-4 : interface finale |
+| 2026-11-30 | B | Q-3 : champs de B ajoutés à `Client` ; B-4 (commandes dans `src/irc/commands/`) ; B-5 (tests de B, faux `Server`, pas de tests sur le dépôt de l'école) |

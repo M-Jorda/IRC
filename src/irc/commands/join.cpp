@@ -54,8 +54,11 @@ void	CommandHandler::joinChannel(Client& client, const std::string& name, const 
 	channel->addMember(&client);
 	if (isNew)
 		channel->addOperator(&client);
-	// Tous les membres, l'arrivant compris, voient le JOIN ; lui reçoit en plus la liste.
+	// Tous les membres, l'arrivant compris, voient le JOIN ; lui reçoit en plus
+	// le sujet (s'il y en a un) et la liste des membres.
 	channel->broadcast(":" + prefix(client) + " JOIN " + channel->getName() + "\r\n", NULL);
+	if (!channel->getTopic().empty())
+		reply(client, RPL_TOPIC, channel->getName() + " :" + channel->getTopic());
 	sendNames(client, *channel);
 }
 

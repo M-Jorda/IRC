@@ -55,6 +55,12 @@ void	CommandHandler::dispatchRegistered(Client& client, const Message& msg)
 		cmdPart(client, msg);
 	else if (command == "PRIVMSG")
 		cmdPrivmsg(client, msg);
+	else if (command == "TOPIC")
+		cmdTopic(client, msg);
+	else if (command == "INVITE")
+		cmdInvite(client, msg);
+	else if (command == "KICK")
+		cmdKick(client, msg);
 	else
 		reply(client, ERR_UNKNOWNCOMMAND, command + " :Unknown command");
 }
@@ -146,6 +152,17 @@ Client*	CommandHandler::findClient(const std::string& nick)
 			return &it->second;
 	}
 	return NULL;
+}
+
+// Comme findClient, mais un client qui n'a pas fini de s'enregistrer n'a pas encore prouvé
+// qu'il connaît le mot de passe : pour les autres, il n'existe pas.
+Client*	CommandHandler::findRegistered(const std::string& nick)
+{
+	Client*	found = findClient(nick);
+
+	if (found != NULL && !found->isRegistered())
+		return NULL;
+	return found;
 }
 
 // Cherche un canal par son nom, sans tenir compte de la casse. NULL s'il n'existe pas.

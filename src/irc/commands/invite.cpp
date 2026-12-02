@@ -7,7 +7,9 @@
 #include "network/Client.hpp"
 
 // INVITE <pseudo> <canal> : un membre du canal y invite quelqu'un.
-// L'invitation est rangée dans le Channel et sert une fois, pour entrer.
+// Sur un canal +i, l'invitation est rangée dans le Channel et sert une fois, pour entrer.
+// Sur un canal ouvert, ce n'est qu'un message : rien n'est retenu, sinon l'invitation
+// d'un simple membre deviendrait un laissez-passer le jour où le canal passe +i.
 void	CommandHandler::cmdInvite(Client& client, const Message& msg)
 {
 	const std::vector<std::string>&	params = msg.getParams();
@@ -33,7 +35,8 @@ void	CommandHandler::cmdInvite(Client& client, const Message& msg)
 		reply(client, ERR_USERONCHANNEL, target->getNick() + " " + channel->getName() + " :is already on channel");
 	else
 	{
-		channel->addInvited(target);
+		if (channel->isInviteOnly())
+			channel->addInvited(target);
 		reply(client, RPL_INVITING, target->getNick() + " " + channel->getName());
 		target->queue(":" + prefix(client) + " INVITE " + target->getNick() + " :" + channel->getName() + "\r\n");
 	}

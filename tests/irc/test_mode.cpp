@@ -79,11 +79,17 @@ void	testMode()
 		CHECK_EQ(sent(alice), ":ircserv 401 alice ghost :No such nick/channel\r\n");
 		w.line(alice, "MODE #chan +o carol");
 		CHECK_EQ(sent(alice), ":ircserv 441 alice carol #chan :They aren't on that channel\r\n");
+		Client&	dave = w.connect(7);						// a un pseudo, mais n'est pas enregistré
+		w.line(dave, "NICK dave");
+		w.line(alice, "MODE #chan +o dave");
+		CHECK_EQ(sent(alice), ":ircserv 401 alice dave :No such nick/channel\r\n");
 
 		w.line(alice, "MODE #chan +l abc");					// ignorés en silence
 		w.line(alice, "MODE #chan +l 0");
 		w.line(alice, "MODE #chan +l 123456");
 		w.line(alice, "MODE #chan +k :a b");
+		w.line(alice, "MODE #chan +k ::x");					// une clé en ':' casserait l'affichage des modes
+		w.line(alice, "MODE #chan +l 007");					// un nombre ne commence pas par 0
 		w.line(alice, "MODE #chan +");
 		w.line(alice, "MODE :");							// cible vide
 		CHECK_EQ(sent(alice), "");

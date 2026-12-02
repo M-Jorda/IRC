@@ -37,4 +37,17 @@ void	testUtils()
 	CHECK(!isValidChannelName("#a b"));
 	CHECK(!isValidChannelName("#a,b"));
 	CHECK(!isValidChannelName("#a\a"));
+	CHECK(!isValidChannelName("#a\x1b[31m"));					// aucun caractère de contrôle
+	CHECK(!isValidChannelName(std::string("#a\0b", 4)));
+	CHECK(!isValidChannelName("#a\x7f"));
+	CHECK(isValidChannelName("#caf\xc3\xa9"));					// les accents (UTF-8) restent permis
+
+	CHECK(isValidUser("alice"));
+	CHECK(isValidUser("~al.ice-42_"));
+	CHECK(isValidUser(std::string(30, 'a')));					// 30 caractères au plus
+	CHECK(!isValidUser(std::string(31, 'a')));
+	CHECK(!isValidUser(""));
+	CHECK(!isValidUser("root@irc.42.fr"));						// '@' et '!' forgeraient un faux préfixe
+	CHECK(!isValidUser("al!ce"));
+	CHECK(!isValidUser("al\x01" "ce"));							// aucun caractère de contrôle
 }

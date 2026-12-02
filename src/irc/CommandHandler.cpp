@@ -8,6 +8,9 @@
 #include "network/Client.hpp"
 #include "network/Server.hpp"
 
+// Une ligne IRC fait 512 octets au plus, "\r\n" compris (RFC 2812, 2.3) : 510 caractères utiles.
+static const std::size_t	MAX_LINE_LENGTH = 510;
+
 CommandHandler::CommandHandler(Server& server)
 	: _server(server), _channels()
 {
@@ -18,9 +21,12 @@ CommandHandler::~CommandHandler()
 }
 
 // Le point d'entrée : une ligne reçue devient un Message, puis on choisit quoi en faire.
+// Ce qui dépasse la longueur permise est coupé. Sans cette limite, une seule ligne très
+// longue (la même cible répétée des centaines de fois dans un PRIVMSG) remplissait le
+// buffer d'envoi d'un autre client, que le serveur finissait par déconnecter.
 void	CommandHandler::handleLine(Client& client, const std::string& line)
 {
-	Message				msg(line);
+	Message				msg(line.substr(0, MAX_LINE_LENGTH));
 	const std::string&	command = msg.getCommand();
 
 	// Rien à répondre : ligne sans commande, négociation d'irssi (CAP), réponse à un PING (PONG).

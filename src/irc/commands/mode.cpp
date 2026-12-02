@@ -9,11 +9,12 @@
 
 // Lit une limite de membres. Renvoie 0 si le texte n'est pas un nombre valable.
 // Le texte est vérifié AVANT la conversion : avec 5 chiffres au plus, aucun débordement.
+// Un nombre ne commence pas par 0 : cela écarte "0" et "007" d'un seul coup.
 static std::size_t	parseLimit(const std::string& text)
 {
 	std::size_t	limit = 0;
 
-	if (text.empty() || text.size() > 5)
+	if (text.empty() || text.size() > 5 || text[0] == '0')
 		return 0;
 	if (text.find_first_not_of("0123456789") != std::string::npos)
 		return 0;
@@ -41,7 +42,8 @@ void	CommandHandler::cmdMode(Client& client, const Message& msg)
 	if (channel == NULL)
 		reply(client, ERR_NOSUCHCHANNEL, params[0] + " :No such channel");
 	else if (params.size() == 1)
-		reply(client, RPL_CHANNELMODEIS, channel->getName() + " " + channel->modeString(channel->isMember(&client)));
+		reply(client, RPL_CHANNELMODEIS, channel->getName() + " "
+			+ channel->modeString(channel->isMember(&client)));
 	// "MODE #chan b" : irssi demande la liste des bans en entrant. Elle est toujours vide.
 	else if (params.size() == 2 && params[1] == "b")
 		reply(client, RPL_ENDOFBANLIST, channel->getName() + " :End of channel ban list");
@@ -83,7 +85,8 @@ void	CommandHandler::applyModes(Client& client, Channel& channel, const Message&
 			reply(client, ERR_UNKNOWNMODE, std::string(1, c) + " :is unknown mode char to me");
 	}
 	if (!run.letters.empty())
-		channel.broadcast(":" + prefix(client) + " MODE " + channel.getName() + " " + run.letters + run.args + "\r\n", NULL);
+		channel.broadcast(":" + prefix(client) + " MODE " + channel.getName() + " "
+			+ run.letters + run.args + "\r\n", NULL);
 }
 
 // i (sur invitation) et t (sujet réservé aux opérateurs) : deux interrupteurs, sans paramètre.
@@ -115,10 +118,12 @@ void	CommandHandler::applyKey(Client& client, Channel& channel, const Message& m
 		reply(client, ERR_NEEDMOREPARAMS, "MODE :Not enough parameters");
 		return;
 	}
-	const std::string&	key = params[run.nextArg++];
+	const std::string&	key = params[run.nextArg];
 
-	// Une clé vide, ou avec un espace ou une virgule, ne pourrait pas être redonnée dans un JOIN.
-	if (key.empty() || key.find_first_of(" ,") != std::string::npos)
+	++run.nextArg;	// le paramètre est consommé, même si la clé est refusée
+	// Une clé vide, avec un espace ou une virgule, ou qui commence par ':' ne pourrait
+	// pas être redonnée dans un JOIN ni affichée dans la liste des modes.
+	if (key.empty() || key[0] == ':' || key.find_first_of(" ,") != std::string::npos)
 		return;
 	channel.setKey(key);
 	recordMode(run, 'k', key);
@@ -140,9 +145,10 @@ void	CommandHandler::applyLimit(Client& client, Channel& channel, const Message&
 		reply(client, ERR_NEEDMOREPARAMS, "MODE :Not enough parameters");
 		return;
 	}
-	const std::string&	text = params[run.nextArg++];
+	const std::string&	text = params[run.nextArg];
 	std::size_t			limit = parseLimit(text);
 
+	++run.nextArg;	// le paramètre est consommé, même si le nombre est refusé
 	if (limit == 0)
 		return;
 	channel.setLimit(limit);
@@ -159,9 +165,10 @@ void	CommandHandler::applyOperator(Client& client, Channel& channel, const Messa
 		reply(client, ERR_NEEDMOREPARAMS, "MODE :Not enough parameters");
 		return;
 	}
-	const std::string&	nick = params[run.nextArg++];
-	Client*				target = findClient(nick);
+	const std::string&	nick = params[run.nextArg];
+	Client*				target = findRegistered(nick);
 
+	++run.nextArg;	// le paramètre est consommé, même si le pseudo est inconnu
 	if (target == NULL)
 	{
 		reply(client, ERR_NOSUCHNICK, nick + " :No such nick/channel");
@@ -169,7 +176,8 @@ void	CommandHandler::applyOperator(Client& client, Channel& channel, const Messa
 	}
 	if (!channel.isMember(target))
 	{
-		reply(client, ERR_USERNOTINCHANNEL, target->getNick() + " " + channel.getName() + " :They aren't on that channel");
+		reply(client, ERR_USERNOTINCHANNEL, target->getNick() + " " + channel.getName()
+			+ " :They aren't on that channel");
 		return;
 	}
 	if (run.adding)

@@ -14,6 +14,7 @@ int	main()
 	testJoin();
 	testPartQuit();
 	testClientDestroyed();
+	testDisconnectWithoutMemory();
 	testPrivmsg();
 	testTopic();
 	testInvite();

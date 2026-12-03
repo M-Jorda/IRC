@@ -16,8 +16,11 @@ $(NAME): $(SRCS) $(HDRS)
 test: $(NAME)
 	./$(NAME)
 
+# nouserintercepts : valgrind laisse en place le new du banc (helpers.cpp), que les tests
+# font échouer exprès ; il suit quand même la mémoire, à travers malloc et free.
 leaks: $(NAME)
-	valgrind --quiet --leak-check=full --error-exitcode=1 ./$(NAME)
+	valgrind --quiet --leak-check=full --error-exitcode=1 \
+		--soname-synonyms=somalloc=nouserintercepts ./$(NAME)
 
 clean:
 	rm -f $(NAME)

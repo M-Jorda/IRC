@@ -71,6 +71,7 @@ private:
 	void				sendNames(Client& client, const Channel& channel);
 	void				sendPrivmsg(Client& from, const std::string& target, const std::string& text);
 	void				leaveAllChannels(Client& client, const std::string& reason);
+	void				removeFromChannels(Client& client);
 	void				eraseIfEmpty(const std::string& name);
 	std::set<Client*>	peersOf(Client& client);
 

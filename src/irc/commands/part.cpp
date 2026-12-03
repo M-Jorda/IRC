@@ -11,14 +11,17 @@
 // Tous les membres voient le PART, celui qui part compris.
 void	CommandHandler::cmdPart(Client& client, const Message& msg)
 {
-	if (msg.getParams().empty())
+	std::vector<std::string>	names;
+	std::string					reason;
+
+	if (!msg.getParams().empty())
+		names = splitList(msg.getParams()[0]);
+	// Pas de paramètre, ou une liste sans aucun canal (",").
+	if (names.empty())
 	{
 		reply(client, ERR_NEEDMOREPARAMS, "PART :Not enough parameters");
 		return;
 	}
-	std::vector<std::string>	names = splitList(msg.getParams()[0]);
-	std::string					reason;
-
 	if (msg.getParams().size() > 1)
 		reason = " :" + msg.getParams()[1];
 	for (std::size_t i = 0; i < names.size(); ++i)

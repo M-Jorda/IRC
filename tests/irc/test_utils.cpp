@@ -14,6 +14,13 @@ void	testUtils()
 	CHECK_EQ(splitList("#a,#b")[1], "#b");
 	CHECK(splitList("#a,,#b,").size() == 2);					// éléments vides ignorés
 	CHECK(splitList("").empty());
+	CHECK(splitList(",").empty());
+
+	CHECK(splitListKeepEmpty("#a,,#b").size() == 3);			// éléments vides gardés : chacun garde son rang
+	CHECK_EQ(splitListKeepEmpty("#a,,#b")[1], "");
+	CHECK_EQ(splitListKeepEmpty("#a,,#b")[2], "#b");
+	CHECK_EQ(splitListKeepEmpty(",secret")[1], "secret");
+	CHECK(splitListKeepEmpty("").size() == 1);
 
 	CHECK(isValidNick("alice"));
 	CHECK(isValidNick("a"));

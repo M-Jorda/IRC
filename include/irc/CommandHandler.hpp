@@ -85,9 +85,8 @@ private:
 	// Outils
 	void		reply(Client& client, const std::string& code, const std::string& text) const;
 	std::string	prefix(const Client& client) const;		// "nick!user@host"
-	Client*		findClient(const std::string& nick);	// sans tenir compte de la casse ; NULL si absent
-	Client*		findRegistered(const std::string& nick);	// idem, mais NULL aussi s'il n'est pas enregistré
-	Channel*	findChannel(const std::string& name);	// idem
+	Client*		findRegistered(const std::string& nick);	// sans tenir compte de la casse ; NULL si absent
+	Channel*	findChannel(const std::string& name);		// idem
 };
 
 #endif

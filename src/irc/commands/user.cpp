@@ -30,7 +30,8 @@ void	CommandHandler::cmdUser(Client& client, const Message& msg)
 }
 
 // Appelé après chaque NICK et chaque USER. Dès que le client a les deux, on tranche :
-// bon mot de passe, il est enregistré ; sinon il est déconnecté.
+// mauvais mot de passe, il est déconnecté ; pseudo pris entre-temps, il doit en choisir
+// un autre ; sinon il est enregistré.
 void	CommandHandler::tryRegister(Client& client)
 {
 	if (client.isRegistered() || client.getNick().empty() || client.getUser().empty())
@@ -40,6 +41,16 @@ void	CommandHandler::tryRegister(Client& client)
 		reply(client, ERR_PASSWDMISMATCH, ":Password incorrect");
 		client.queue("ERROR :Closing Link: " + client.getHost() + " (Bad password)\r\n");
 		_server.disconnect(client);
+		return;
+	}
+	// Un pseudo n'est réservé qu'ici, une fois le mot de passe vérifié : sinon un client
+	// qui ne le connaît pas pourrait bloquer le pseudo de quelqu'un d'autre.
+	if (findRegistered(client.getNick()) != NULL)
+	{
+		const std::string	taken = client.getNick();
+
+		client.setNick("");
+		reply(client, ERR_NICKNAMEINUSE, taken + " :Nickname is already in use");
 		return;
 	}
 	client.setRegistered(true);

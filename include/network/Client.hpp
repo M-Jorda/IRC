@@ -21,7 +21,7 @@ public:
 	// ---- Pour la moitié B ----
 	int					getFd() const;
 	const std::string&	getHost() const;		// "127.0.0.1", "0::1"… jamais de ':' en tête (A-3)
-	void				queue(const std::string& msg);	// msg déjà terminé par "\r\n"
+	void				queue(const std::string& msg);	// une ligne, déjà terminée par "\r\n" ; coupée à 512 octets
 
 	// ---- Réservé à Server (moitié A) ----
 	void				appendInput(const char* data, std::size_t len);

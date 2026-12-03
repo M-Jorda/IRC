@@ -49,8 +49,14 @@ IRC and never touches a socket. Design decisions shared by both halves are recor
   the IRC half asks for it (`QUIT`, wrong password…), or when it misbehaves (a pending line
   over 4 KiB, or more than 1 MiB waiting to be sent because it stopped reading). Removal is
   deferred to the end of the loop turn: the IRC half is notified while the client is still
-  valid, then the descriptor is closed. A client asked to leave first receives what is left
-  in its output buffer (for example the `ERROR` message after `QUIT`).
+  valid, then the descriptor is closed. A client asked to leave, or one that closed only its
+  writing side (`printf '...' | nc -N`), first receives what is left in its output buffer (for
+  example the `ERROR` message after `QUIT`), unless it has stopped reading: then the rest is
+  dropped so that it cannot keep its descriptor and nickname forever.
+- **Out of file descriptors**: the server keeps one spare descriptor. When `accept` fails, it
+  releases the spare one, accepts the pending connection, closes it at once and takes the
+  spare one back. Without this, the connection would stay in the listening queue and `poll()`
+  would report it on every turn, burning a full CPU core.
 - **Clients registry**: `std::map<int, Client>` keyed by file descriptor. A `Client` never
   moves in memory while connected, so channels can safely keep `Client*` pointers.
 - **Signals**: `SIGINT`, `SIGTERM` and `SIGQUIT` stop the server cleanly (every descriptor

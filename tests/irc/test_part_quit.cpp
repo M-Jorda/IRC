@@ -21,6 +21,8 @@ void	testPartQuit()
 		CHECK_EQ(sent(bob), ":bob!bob@127.0.0.1 PART #chan :bye\r\n");
 		w.line(bob, "PART");
 		CHECK_EQ(sent(bob), ":ircserv 461 bob PART :Not enough parameters\r\n");
+		w.line(bob, "PART ,");								// une liste sans aucun canal
+		CHECK_EQ(sent(bob), ":ircserv 461 bob PART :Not enough parameters\r\n");
 		w.line(bob, "PART #nope");
 		CHECK_EQ(sent(bob), ":ircserv 403 bob #nope :No such channel\r\n");
 		w.line(bob, "PART #solo");

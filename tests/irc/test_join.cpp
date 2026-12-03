@@ -2,6 +2,26 @@
 #include "test.hpp"
 #include "tests.hpp"
 
+// Un canal de 12 membres : la liste des pseudos est envoyée en plusieurs 353,
+// 10 pseudos par ligne, pour qu'aucune ligne ne dépasse 512 octets.
+static void	testLongNamesList()
+{
+	World		w;
+	const char*	nicks[] = {"m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m10", "m11", "m12"};
+	Client*		last = NULL;
+
+	for (int i = 0; i < 12; ++i)
+	{
+		last = &w.login(4 + i, nicks[i]);
+		w.clear();
+		w.line(*last, "JOIN #big");
+	}
+	CHECK_EQ(sent(*last), ":m12!m12@127.0.0.1 JOIN #big\r\n"
+		":ircserv 353 m12 = #big :@m01 m02 m03 m04 m05 m06 m07 m08 m09 m10\r\n"
+		":ircserv 353 m12 = #big :m11 m12\r\n"
+		":ircserv 366 m12 #big :End of /NAMES list\r\n");
+}
+
 // JOIN : créer un canal (et en devenir opérateur) ou entrer dans un canal existant.
 void	testJoin()
 {
@@ -38,4 +58,8 @@ void	testJoin()
 	CHECK_EQ(sent(alice), ":ircserv 403 alice chan :No such channel\r\n");
 	w.line(alice, "JOIN #");
 	CHECK_EQ(sent(alice), ":ircserv 403 alice # :No such channel\r\n");
+	w.line(alice, "JOIN ,");							// une liste sans aucun canal
+	CHECK_EQ(sent(alice), ":ircserv 461 alice JOIN :Not enough parameters\r\n");
+
+	testLongNamesList();
 }

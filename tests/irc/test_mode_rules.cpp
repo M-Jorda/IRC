@@ -54,6 +54,14 @@ void	testModeRules()
 	w.line(carol, "JOIN #chan wrong");
 	CHECK_EQ(sent(carol), ":ircserv 475 carol #chan :Cannot join channel (+k)\r\n");
 
+	w.line(carol, "JOIN #open,#chan ,pw");				// la clé de rang 2 va au canal de rang 2
+	CHECK_EQ(sent(alice), ":carol!carol@127.0.0.1 JOIN #chan\r\n");
+	w.line(carol, "PART #open,#chan");
+	w.clear();
+	w.line(carol, "JOIN #open,,#chan x,,pw");			// un canal vide dans la liste garde son rang
+	CHECK_EQ(sent(alice), ":carol!carol@127.0.0.1 JOIN #chan\r\n");
+	w.line(carol, "PART #open,#chan");
+
 	w.line(alice, "MODE #chan +l 2");					// +l : limite, vérifiée après la clé
 	w.clear();
 	w.line(carol, "JOIN #chan pw");

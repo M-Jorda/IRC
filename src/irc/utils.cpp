@@ -45,21 +45,29 @@ std::string	toLower(const std::string& text)
 
 std::vector<std::string>	splitList(const std::string& list)
 {
-	std::vector<std::string>	items;
-	std::string					item;
+	const std::vector<std::string>	all = splitListKeepEmpty(list);
+	std::vector<std::string>		items;
+
+	for (std::size_t i = 0; i < all.size(); ++i)
+	{
+		if (!all[i].empty())
+			items.push_back(all[i]);
+	}
+	return items;
+}
+
+// On part d'un élément vide ; chaque virgule en ouvre un nouveau.
+std::vector<std::string>	splitListKeepEmpty(const std::string& list)
+{
+	std::vector<std::string>	items(1);
 
 	for (std::size_t i = 0; i < list.size(); ++i)
 	{
-		if (list[i] != ',')
-			item += list[i];
-		else if (!item.empty())
-		{
-			items.push_back(item);
-			item.clear();
-		}
+		if (list[i] == ',')
+			items.push_back(std::string());
+		else
+			items.back() += list[i];
 	}
-	if (!item.empty())
-		items.push_back(item);
 	return items;
 }
 

@@ -176,14 +176,15 @@ void	Channel::broadcast(const std::string& msg, const Client* except) const
 	}
 }
 
-// Les pseudos séparés par un espace, '@' devant les opérateurs : "@alice bob".
-std::string	Channel::namesList() const
+// Les pseudos de count membres au plus, à partir du rang first, séparés par un espace,
+// '@' devant les opérateurs : "@alice bob".
+std::string	Channel::namesList(std::size_t first, std::size_t count) const
 {
 	std::string	list;
 
-	for (std::size_t i = 0; i < _members.size(); ++i)
+	for (std::size_t i = first; i < _members.size() && i < first + count; ++i)
 	{
-		if (i > 0)
+		if (i > first)
 			list += ' ';
 		if (isOperator(_members[i]))
 			list += '@';

@@ -21,6 +21,11 @@ void	testFakeServer()
 	CHECK_EQ(sent(alice), "x\r\ny\r\n");
 	CHECK_EQ(sent(alice), "");
 
+	alice.queue(std::string(510, 'x') + "\r\n");		// 512 octets : la limite d'une ligne IRC
+	CHECK_EQ(sent(alice), std::string(510, 'x') + "\r\n");
+	alice.queue(std::string(600, 'x') + "\r\n");		// au-delà : coupée, et toujours terminée
+	CHECK_EQ(sent(alice), std::string(510, 'x') + "\r\n");
+
 	CHECK(!server.wasDisconnected(4));
 	server.disconnect(alice);
 	CHECK(server.wasDisconnected(4));

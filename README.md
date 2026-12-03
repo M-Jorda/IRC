@@ -43,7 +43,8 @@ IRC and never touches a socket. Design decisions shared by both halves are recor
   buffer until the rest arrives.
 - **Sending**: the IRC half calls `Client::queue(msg)`; the message waits in a per-client
   output buffer and is sent when `poll()` reports `POLLOUT`. Partial sends are handled: only
-  the bytes actually sent are removed.
+  the bytes actually sent are removed. A line longer than 512 bytes is cut (a relayed text
+  gets the sender's `nick!user@host` in front of it, so it can grow past the limit).
 - **Disconnections**: a client leaves when it closes the connection, on a socket error, when
   the IRC half asks for it (`QUIT`, wrong password…), or when it misbehaves (a pending line
   over 4 KiB, or more than 1 MiB waiting to be sent because it stopped reading). Removal is

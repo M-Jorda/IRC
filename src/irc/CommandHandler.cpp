@@ -147,32 +147,23 @@ std::string	CommandHandler::prefix(const Client& client) const
 	return client.getNick() + "!" + client.getUser() + "@" + client.getHost();
 }
 
-// Cherche un client par son pseudo, sans tenir compte de la casse. NULL s'il n'existe pas.
-// Les clients qui n'ont pas encore de pseudo sont ignorés.
-Client*	CommandHandler::findClient(const std::string& nick)
+// Cherche un client enregistré par son pseudo, sans tenir compte de la casse. NULL s'il
+// n'existe pas. Un client qui n'a pas fini de s'enregistrer n'a pas encore prouvé qu'il
+// connaît le mot de passe : pour les autres il n'existe pas, et le pseudo qu'il s'est
+// choisi ne lui est pas réservé.
+Client*	CommandHandler::findRegistered(const std::string& nick)
 {
 	std::map<int, Client>&	clients = _server.getClients();
 	const std::string		wanted = toLower(nick);
 
 	for (std::map<int, Client>::iterator it = clients.begin(); it != clients.end(); ++it)
 	{
-		const std::string&	current = it->second.getNick();
+		Client&	current = it->second;
 
-		if (!current.empty() && toLower(current) == wanted)
-			return &it->second;
+		if (current.isRegistered() && toLower(current.getNick()) == wanted)
+			return &current;
 	}
 	return NULL;
-}
-
-// Comme findClient, mais un client qui n'a pas fini de s'enregistrer n'a pas encore prouvé
-// qu'il connaît le mot de passe : pour les autres, il n'existe pas.
-Client*	CommandHandler::findRegistered(const std::string& nick)
-{
-	Client*	found = findClient(nick);
-
-	if (found != NULL && !found->isRegistered())
-		return NULL;
-	return found;
 }
 
 // Cherche un canal par son nom, sans tenir compte de la casse. NULL s'il n'existe pas.

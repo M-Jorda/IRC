@@ -31,8 +31,9 @@ void	CommandHandler::cmdNick(Client& client, const Message& msg)
 	}
 	if (nick == client.getNick())
 		return;
-	// Pris par un AUTRE client : changer la casse de son propre pseudo reste permis.
-	Client*	owner = findClient(nick);
+	// Pris par un AUTRE client enregistré : changer la casse de son propre pseudo reste permis.
+	// Un client pas encore enregistré ne réserve rien : voir tryRegister.
+	Client*	owner = findRegistered(nick);
 	if (owner != NULL && owner != &client)
 	{
 		reply(client, ERR_NICKNAMEINUSE, nick + " :Nickname is already in use");

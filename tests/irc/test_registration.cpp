@@ -94,4 +94,35 @@ void	testRegistration()
 		CHECK_EQ(sent(alice), ":ALICE!alice@127.0.0.1 NICK :ally\r\n");
 		CHECK_EQ(alice.getNick(), "ally");
 	}
+	{	// un client sans mot de passe ne réserve pas un pseudo
+		World	w;
+		Client&	squatter = w.connect(3);
+		w.line(squatter, "NICK alice");						// ni PASS ni USER : il attend
+		Client&	alice = w.connect(4);
+		w.line(alice, "PASS secret");
+		w.line(alice, "NICK alice");
+		w.line(alice, "USER alice 0 * :Real alice");
+		CHECK_EQ(sent(alice), WELCOME_ALICE);				// la vraie alice s'enregistre quand même
+
+		Client&	bob = w.login(5, "bob");
+		w.line(bob, "PRIVMSG alice :hi");					// et c'est elle qu'on trouve sous ce pseudo
+		CHECK_EQ(sent(alice), ":bob!bob@127.0.0.1 PRIVMSG alice :hi\r\n");
+		CHECK_EQ(sent(squatter), "");
+
+		w.line(squatter, "PASS secret");					// le premier arrive trop tard : pseudo pris
+		w.line(squatter, "USER sq 0 * :Squatter");
+		CHECK_EQ(sent(squatter), ":ircserv 433 * alice :Nickname is already in use\r\n");
+		CHECK(!squatter.isRegistered());
+		w.line(squatter, "NICK carol");						// un autre pseudo termine son enregistrement
+		CHECK(squatter.isRegistered());
+		CHECK_EQ(squatter.getNick(), "carol");
+	}
+	{	// un client enregistré peut prendre le pseudo qu'un non enregistré s'est choisi
+		World	w;
+		Client&	alice = w.login(4, "alice");
+		Client&	waiting = w.connect(5);
+		w.line(waiting, "NICK ally");
+		w.line(alice, "NICK ally");
+		CHECK_EQ(sent(alice), ":alice!alice@127.0.0.1 NICK :ally\r\n");
+	}
 }

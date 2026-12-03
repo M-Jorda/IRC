@@ -274,7 +274,17 @@ def test_registration(port):
     check(e.expect(r" 432 ") is not None, "pseudo invalide -> 432")
     e.line("NICK")
     check(e.expect(r" 431 ") is not None, "NICK sans paramètre -> 431")
-    for x in (c, d, e):
+
+    # Un client qui ne donne pas le mot de passe ne réserve pas un pseudo.
+    s = Client(port)
+    s.line("NICK reg5")
+    s.drain(0.2)
+    try:
+        register(port, "reg5").close()
+        check(True, "pseudo choisi par un client sans PASS : libre pour un vrai client")
+    except AssertionError:
+        check(False, "pseudo choisi par un client sans PASS : libre pour un vrai client")
+    for x in (c, d, e, s):
         x.close()
 
 

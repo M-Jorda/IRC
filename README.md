@@ -77,6 +77,9 @@ into a `Message`, the matching `cmdXxx` method runs (one command per file in
   nickname, `#Chan` and `#chan` the same channel. The username given by `USER` is 1 to 30
   characters, without `!`, `@`, space or control character.
 - **Channels** (`Channel`): a channel is created by the first `JOIN` and its creator becomes
+  A nickname is reserved only once its owner is registered: a client that never gives the
+  password cannot block a nickname, and if someone registered with the same nickname in the
+  meantime it receives `433` and must send another `NICK`.
   operator; it is deleted when its last member leaves. A channel keeps `Client*` pointers to
   its members, operators and invited clients, and a client is removed from all of them before
   it is destroyed.

@@ -10,6 +10,8 @@ Légende : ✅ décidé · ❓ à trancher · 🤝 à valider ensemble
 ### ✅ A-1 — Mot de passe du serveur
 - `./ircserv <port> <password>` **refuse** au démarrage un mot de passe vide ou contenant des espaces ou des
   caractères de contrôle.
+- Ajout du 2026-12-03 : un mot de passe qui commence par `:` est refusé aussi. Dans `PASS :secret`, le `:`
+  annonce le dernier paramètre et n'en fait pas partie : aucun client n'aurait pu donner ce mot de passe.
 - **Ce que ça change pour B** : le mot de passe ne contient jamais d'espace. Dans `PASS`, la comparaison est une
   simple égalité de chaînes ; pas besoin de gérer le cas `PASS :mot de passe`.
 - Le mot de passe sera accessible depuis `Server` (accesseur à définir, voir `Client.hpp` / `Server.hpp`).

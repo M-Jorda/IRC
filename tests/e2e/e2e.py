@@ -238,6 +238,7 @@ def test_registration(port):
     check(c.expect(r" 462 ") is not None, "PASS après l'enregistrement -> 462")
     c.line("USER x 0 * :x")
     check(c.expect(r" 462 ") is not None, "USER après l'enregistrement -> 462")
+        (["6667", ":secret"], "mot de passe qui commence par ':'"),
     c.line("FOOBAR")
     check(c.expect(r" 421 reg1 FOOBAR") is not None, "commande inconnue -> 421")
     c.line("PING jeton42")

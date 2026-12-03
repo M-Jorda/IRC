@@ -142,8 +142,8 @@ The code is compiled with `-Wall -Wextra -Werror -std=c++98`.
 ```
 
 - `port`: an integer between 1 and 65535 (ports below 1024 usually require root).
-- `password`: the connection password clients must send with `PASS`. It must not be empty
-  and must not contain spaces or control characters.
+- `password`: the connection password clients must send with `PASS`. It must not be empty,
+  must not start with `:` and must not contain spaces or control characters.
 
 The server prints connections and disconnections on standard output. Stop it with `Ctrl+C`.
 

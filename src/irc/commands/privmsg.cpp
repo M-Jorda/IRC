@@ -11,8 +11,12 @@
 void	CommandHandler::cmdPrivmsg(Client& client, const Message& msg)
 {
 	const std::vector<std::string>&	params = msg.getParams();
+	std::vector<std::string>		targets;
 
-	if (params.empty())
+	if (!params.empty())
+		targets = splitList(params[0]);
+	// Pas de paramètre, ou une liste sans aucune cible (",").
+	if (targets.empty())
 	{
 		reply(client, ERR_NORECIPIENT, ":No recipient given (PRIVMSG)");
 		return;
@@ -22,8 +26,6 @@ void	CommandHandler::cmdPrivmsg(Client& client, const Message& msg)
 		reply(client, ERR_NOTEXTTOSEND, ":No text to send");
 		return;
 	}
-	std::vector<std::string>	targets = splitList(params[0]);
-
 	for (std::size_t i = 0; i < targets.size(); ++i)
 		sendPrivmsg(client, targets[i], params[1]);
 }

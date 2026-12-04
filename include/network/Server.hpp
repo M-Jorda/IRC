@@ -25,14 +25,16 @@ public:
 	// ---- Pour la moitié B (Q-4) ----
 	const std::string&		getPassword() const;
 	std::map<int, Client>&	getClients();		// clé = fd ; ne pas y ajouter ni retirer de client
-	// Demande la fermeture de c : ce qui est déjà dans son buffer d'envoi part d'abord.
-	// c reste valide jusqu'à la fin du tour de boucle, puis handleDisconnect(c) est appelé.
+	// Demande la fermeture de c : ce qui est déjà dans son buffer d'envoi part d'abord,
+	// tant que c le lit. c reste valide jusqu'à la fin du tour de boucle, puis
+	// handleDisconnect(c) est appelé.
 	void					disconnect(Client& c);
 
 private:
 	int						_port;
 	std::string				_password;
 	int						_listenFd;	// -1 tant qu'il n'est pas ouvert
+	int						_spareFd;	// fd de réserve, rendu le temps de refuser un client (refuseClient)
 	std::map<int, Client>	_clients;	// registre : une fiche ne change pas d'adresse (Q-2)
 	CommandHandler			_handler;	// logique IRC (moitié B)
 
@@ -41,7 +43,8 @@ private:
 
 	void					buildPollSet(std::vector<pollfd>& fds) const;
 	void					acceptClient();
-	void					handleEvents(Client& c, short revents);
+	void					refuseClient();
+	void					handleEvents(Client& c, const pollfd& p);
 	void					readFrom(Client& c);
 	void					writeTo(Client& c);
 	void					removeClosedClients();

@@ -30,7 +30,10 @@ void	testChannel()
 	CHECK(chan.isMember(&alice) && chan.isOperator(&alice));
 	CHECK(chan.isMember(&bob) && !chan.isOperator(&bob));
 	CHECK(!chan.isMember(&carol));
-	CHECK_EQ(chan.namesList(), "@alice bob");
+	CHECK_EQ(chan.namesList(0, 10), "@alice bob");
+	CHECK_EQ(chan.namesList(0, 1), "@alice");				// un morceau de la liste : 1 membre dès le rang 0
+	CHECK_EQ(chan.namesList(1, 10), "bob");					// à partir du rang 1
+	CHECK_EQ(chan.namesList(2, 10), "");
 
 	chan.broadcast("hi\r\n", &alice);						// à tous sauf alice
 	CHECK_EQ(sent(alice), "");

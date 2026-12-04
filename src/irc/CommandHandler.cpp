@@ -1,6 +1,7 @@
 #include "irc/CommandHandler.hpp"
 
 #include <cstddef>
+#include <exception>
 #include <vector>
 
 #include "irc/Replies.hpp"
@@ -75,11 +76,21 @@ void	CommandHandler::dispatchRegistered(Client& client, const Message& msg)
 		reply(client, ERR_UNKNOWNCOMMAND, command + " :Unknown command");
 }
 
-// A appelle cette méthode une fois pour chaque client qui part, quelle que soit la raison.
-// Après un QUIT, le client n'a déjà plus aucun canal : rien n'est envoyé.
+// A appelle cette méthode une fois pour chaque client qui part, quelle que soit la raison,
+// puis détruit sa fiche. Après un QUIT, le client n'a déjà plus aucun canal : rien n'est envoyé.
+// Si prévenir les voisins échoue (plus de mémoire), le client sort quand même de ses canaux :
+// sinon un canal garderait un pointeur vers une fiche détruite.
 void	CommandHandler::handleDisconnect(Client& client)
 {
-	leaveAllChannels(client, "Connection closed");
+	try
+	{
+		leaveAllChannels(client, "Connection closed");
+	}
+	catch (const std::exception&)
+	{
+		removeFromChannels(client);
+		throw;	// A écrit l'erreur dans son journal
+	}
 }
 
 // Les autres clients qui partagent au moins un canal avec celui-ci.
@@ -100,7 +111,7 @@ std::set<Client*>	CommandHandler::peersOf(Client& client)
 }
 
 // Le client quitte le serveur : ceux qui le voyaient reçoivent un QUIT, puis il est
-// effacé de TOUS les canaux (il peut être seulement invité dans certains).
+// effacé de tous les canaux.
 void	CommandHandler::leaveAllChannels(Client& client, const std::string& reason)
 {
 	const std::string	line = ":" + prefix(client) + " QUIT :" + reason + "\r\n";
@@ -108,7 +119,14 @@ void	CommandHandler::leaveAllChannels(Client& client, const std::string& reason)
 
 	for (std::set<Client*>::iterator peer = peers.begin(); peer != peers.end(); ++peer)
 		(*peer)->queue(line);
+	removeFromChannels(client);
+}
 
+// Efface le client de TOUS les canaux (il peut être seulement invité dans certains) et
+// supprime ceux qui se retrouvent vides. Rien n'est alloué ici : cette méthode ne peut
+// pas échouer, même sans mémoire.
+void	CommandHandler::removeFromChannels(Client& client)
+{
 	// Supprimer pendant le parcours d'une map : erase(it++) avance AVANT que l'élément
 	// disparaisse. Un erase(it) suivi de ++it utiliserait un itérateur détruit.
 	std::map<std::string, Channel>::iterator	it = _channels.begin();
@@ -147,32 +165,23 @@ std::string	CommandHandler::prefix(const Client& client) const
 	return client.getNick() + "!" + client.getUser() + "@" + client.getHost();
 }
 
-// Cherche un client par son pseudo, sans tenir compte de la casse. NULL s'il n'existe pas.
-// Les clients qui n'ont pas encore de pseudo sont ignorés.
-Client*	CommandHandler::findClient(const std::string& nick)
+// Cherche un client enregistré par son pseudo, sans tenir compte de la casse. NULL s'il
+// n'existe pas. Un client qui n'a pas fini de s'enregistrer n'a pas encore prouvé qu'il
+// connaît le mot de passe : pour les autres il n'existe pas, et le pseudo qu'il s'est
+// choisi ne lui est pas réservé.
+Client*	CommandHandler::findRegistered(const std::string& nick)
 {
 	std::map<int, Client>&	clients = _server.getClients();
 	const std::string		wanted = toLower(nick);
 
 	for (std::map<int, Client>::iterator it = clients.begin(); it != clients.end(); ++it)
 	{
-		const std::string&	current = it->second.getNick();
+		Client&	current = it->second;
 
-		if (!current.empty() && toLower(current) == wanted)
-			return &it->second;
+		if (current.isRegistered() && toLower(current.getNick()) == wanted)
+			return &current;
 	}
 	return NULL;
-}
-
-// Comme findClient, mais un client qui n'a pas fini de s'enregistrer n'a pas encore prouvé
-// qu'il connaît le mot de passe : pour les autres, il n'existe pas.
-Client*	CommandHandler::findRegistered(const std::string& nick)
-{
-	Client*	found = findClient(nick);
-
-	if (found != NULL && !found->isRegistered())
-		return NULL;
-	return found;
 }
 
 // Cherche un canal par son nom, sans tenir compte de la casse. NULL s'il n'existe pas.

@@ -24,9 +24,11 @@ static bool parsePort(const char* arg, int& port)
 }
 
 // Mot de passe (D1) : non vide, sans espace ni caractère de contrôle, pas de longueur max.
+// Pas de ':' en tête non plus : dans "PASS :secret", le ':' annonce le dernier paramètre
+// et n'en fait pas partie, aucun client ne pourrait donc donner ce mot de passe.
 static bool isValidPassword(const std::string& password)
 {
-	if (password.empty())
+	if (password.empty() || password[0] == ':')
 		return false;
 	for (std::string::size_type i = 0; i < password.size(); ++i)
 	{
@@ -56,8 +58,8 @@ int main(int argc, char** argv)
 	std::string	password(argv[2]);
 	if (!isValidPassword(password))
 	{
-		std::cerr << "Error: invalid password: must not be empty or contain spaces or control characters"
-				  << std::endl;
+		std::cerr << "Error: invalid password: must not be empty, start with ':'"
+				  << " or contain spaces or control characters" << std::endl;
 		return 1;
 	}
 

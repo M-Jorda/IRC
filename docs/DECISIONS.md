@@ -10,6 +10,8 @@ Légende : ✅ décidé · ❓ à trancher · 🤝 à valider ensemble
 ### ✅ A-1 — Mot de passe du serveur
 - `./ircserv <port> <password>` **refuse** au démarrage un mot de passe vide ou contenant des espaces ou des
   caractères de contrôle.
+- Ajout du 2026-12-03 : un mot de passe qui commence par `:` est refusé aussi. Dans `PASS :secret`, le `:`
+  annonce le dernier paramètre et n'en fait pas partie : aucun client n'aurait pu donner ce mot de passe.
 - **Ce que ça change pour B** : le mot de passe ne contient jamais d'espace. Dans `PASS`, la comparaison est une
   simple égalité de chaînes ; pas besoin de gérer le cas `PASS :mot de passe`.
 - Le mot de passe sera accessible depuis `Server` (accesseur à définir, voir `Client.hpp` / `Server.hpp`).
@@ -237,3 +239,4 @@ void Server::disconnect(Client& c);                    // B → A : fermer la co
 | 2026-11-30 | B | réponses à Q-1 … Q-6 ; décisions B-1 (classe `CommandHandler`), B-2 (`Client*` dans les canaux), B-3 (`handleDisconnect`) |
 | 2026-11-30 | A | B-1, B-3 acceptés : `Server` possède le `CommandHandler`, règles de destruction ; Q-3 : partie A de `Client.hpp` écrite ; Q-4 : interface finale |
 | 2026-11-30 | B | Q-3 : champs de B ajoutés à `Client` ; B-4 (commandes dans `src/irc/commands/`) ; B-5 (tests de B, faux `Server`, pas de tests sur le dépôt de l'école) |
+| 2026-12-03 | B | corrections après la relecture de la PR #21 : A-1 (mot de passe en `:` refusé) ; un pseudo n'est réservé qu'à l'enregistrement ; `handleDisconnect` sort toujours le client de ses canaux, même s'il lève une exception ; côté A : `recv` == 0 laisse partir ce qui reste à envoyer, un client qui part sans lire est coupé, fd de réserve quand `accept` échoue, lignes envoyées coupées à 512 octets |

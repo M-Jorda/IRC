@@ -13,6 +13,7 @@ void	testRegistration();
 void	testJoin();
 void	testPartQuit();
 void	testClientDestroyed();
+void	testDisconnectWithoutMemory();
 void	testPrivmsg();
 void	testTopic();
 void	testInvite();

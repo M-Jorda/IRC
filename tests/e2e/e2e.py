@@ -15,6 +15,7 @@ Code de sortie : 0 si tout passe, 1 sinon.
 
 import os
 import re
+import resource
 import select
 import signal
 import socket
@@ -59,8 +60,17 @@ def free_port():
 # ---------------------------------------------------------------------------
 
 class Client:
-    def __init__(self, port):
-        self.sock = socket.create_connection((HOST, port), timeout=TIMEOUT)
+    def __init__(self, port, small_buffers=False):
+        """small_buffers : petits buffers TCP des deux côtés, pour un client qui ne lit pas.
+        Le serveur garde alors très vite dans son propre buffer ce qu'il veut lui envoyer."""
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        if small_buffers:
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048)
+            # Petits segments : sur 127.0.0.1 ils font 64 Ko, et le noyau donne alors au
+            # serveur un buffer d'envoi de plus d'un Mo.
+            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG, 536)
+        self.sock.settimeout(TIMEOUT)
+        self.sock.connect((HOST, port))
         self.buf = b""
         self.closed = False
 
@@ -161,14 +171,18 @@ def alive(port):
 # ---------------------------------------------------------------------------
 
 class Server:
-    def __init__(self, binary, port, valgrind_log=None):
+    def __init__(self, binary, port, valgrind_log=None, fd_limit=None):
+        """fd_limit : nombre maximal de fd ouverts par le serveur (comme ulimit -n)."""
         cmd = [binary, str(port), PASSWORD]
+        limit = None
+        if fd_limit:
+            limit = lambda: resource.setrlimit(resource.RLIMIT_NOFILE, (fd_limit, fd_limit))
         if valgrind_log:
             cmd = ["valgrind", "--leak-check=full", "--show-leak-kinds=all",
                    "--track-fds=yes", "--error-exitcode=42",
                    "--log-file=" + valgrind_log] + cmd
         self.log = tempfile.TemporaryFile()
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, preexec_fn=limit,
                                      stdout=self.log, stderr=subprocess.STDOUT)
         deadline = time.time() + 15
         while time.time() < deadline:
@@ -199,6 +213,15 @@ class Server:
         self.log.seek(0)
         return self.log.read().decode(errors="replace")
 
+    def cpu_seconds(self):
+        """Temps processeur consommé par le serveur (lu dans /proc), ou None hors de Linux."""
+        try:
+            with open("/proc/%d/stat" % self.proc.pid) as f:
+                fields = f.read().rsplit(")", 1)[1].split()
+            return (int(fields[11]) + int(fields[12])) / float(os.sysconf("SC_CLK_TCK"))
+        except (OSError, ValueError, IndexError):
+            return None
+
 
 # ---------------------------------------------------------------------------
 # Scénarios
@@ -215,6 +238,7 @@ def test_arguments(binary, port):
         (["65536", "pw"], "port 65536"),
         (["-1", "pw"], "port négatif"),
         (["6667", ""], "mot de passe vide"),
+        (["6667", ":secret"], "mot de passe qui commence par ':'"),
         ([str(port), "pw"], "port déjà utilisé par le serveur en cours"),
     ]
     for args, label in cases:
@@ -274,7 +298,17 @@ def test_registration(port):
     check(e.expect(r" 432 ") is not None, "pseudo invalide -> 432")
     e.line("NICK")
     check(e.expect(r" 431 ") is not None, "NICK sans paramètre -> 431")
-    for x in (c, d, e):
+
+    # Un client qui ne donne pas le mot de passe ne réserve pas un pseudo.
+    s = Client(port)
+    s.line("NICK reg5")
+    s.drain(0.2)
+    try:
+        register(port, "reg5").close()
+        check(True, "pseudo choisi par un client sans PASS : libre pour un vrai client")
+    except AssertionError:
+        check(False, "pseudo choisi par un client sans PASS : libre pour un vrai client")
+    for x in (c, d, e, s):
         x.close()
 
 
@@ -425,6 +459,32 @@ def test_quit(port):
         check(False, "pseudo d'un client parti : de nouveau libre")
     a.close()
 
+    # Comme printf '...' | nc -N : le client envoie tout, ferme son côté écriture, puis lit.
+    h = Client(port)
+    h.send("PASS %s\r\nNICK half\r\nUSER half 0 * :h\r\n" % PASSWORD)
+    h.sock.shutdown(socket.SHUT_WR)
+    check(h.expect(r" 001 half ") is not None, "demi-fermeture après les commandes : les réponses arrivent")
+    check(h.wait_closed(), "demi-fermeture : le serveur ferme ensuite la connexion")
+    h.close()
+
+    # Un client qui envoie QUIT sans jamais lire ce qui l'attend (environ 600 Ko de PONG).
+    watch = register(port, "watch")
+    watch.line("JOIN #stuck")
+    stuck = Client(port, small_buffers=True)
+    stuck.send("PASS %s\r\nNICK stuck\r\nUSER stuck 0 * :s\r\nJOIN #stuck\r\n" % PASSWORD)
+    stuck.send(("PING " + "p" * 400 + "\r\n") * 1500)
+    stuck.line("QUIT")
+    # Le QUIT relayé à watch dit quand le serveur a fini de lire tout ce que stuck a envoyé.
+    check(watch.expect(r"^:stuck!\S+ QUIT ", timeout=TIMEOUT * 5) is not None,
+          "QUIT sans lire ses réponses : vu par les autres membres")
+    try:
+        register(port, "stuck").close()
+        check(True, "QUIT sans lire ses réponses : le client est retiré, son pseudo est libre")
+    except AssertionError:
+        check(False, "QUIT sans lire ses réponses : le client est retiré, son pseudo est libre")
+    stuck.close()
+    watch.close()
+
 
 def test_robustness(port, heavy):
     # Une ligne sans fin, plus longue que ce que le serveur garde en attente.
@@ -494,6 +554,38 @@ def test_robustness(port, heavy):
     talk.close()
 
 
+def test_fd_limit(binary):
+    """Plus de fd libre : les connexions en trop sont refusées, le serveur ne tourne pas à vide."""
+    port = free_port()
+    server = Server(binary, port, fd_limit=24)
+    clients = []
+    try:
+        first = register(port, "fd0")
+        second = register(port, "fd1")
+        first.line("JOIN #fd")
+        second.line("JOIN #fd")
+        first.drain()
+        for _ in range(30):                 # plus de connexions que de fd disponibles
+            clients.append(Client(port))
+        check(clients[-1].wait_closed(), "plus de fd libre : la connexion en trop est fermée")
+        before = server.cpu_seconds()
+        time.sleep(1.0)
+        after = server.cpu_seconds()
+        if before is not None and after is not None:
+            check(after - before < 0.5,
+                  "plus de fd libre : le serveur attend dans poll (%.2f s de CPU en 1 s)" % (after - before))
+        first.line("PING fd")
+        check(first.expect(r"PONG .*fd") is not None, "plus de fd libre : les clients déjà là restent servis")
+        second.close()                      # une place se libère...
+        first.expect(r"^:fd1!\S+ QUIT ")    # ... et le serveur l'a vu
+        check(alive(port), "une place libérée : un nouveau client est accepté")
+        first.close()
+    finally:
+        for x in clients:
+            x.close()
+        check(server.stop() == 0, "serveur à 24 fd : arrêt propre")
+
+
 # ---------------------------------------------------------------------------
 # Programme principal
 # ---------------------------------------------------------------------------
@@ -558,6 +650,8 @@ def main():
         ("départs", lambda: test_quit(port)),
         ("robustesse", lambda: test_robustness(port, not use_valgrind)),
     ]
+    if not use_valgrind:    # valgrind a lui-même besoin de beaucoup de fd
+        scenarios.append(("limite de fd", lambda: test_fd_limit(binary)))
     for name, run in scenarios:
         print("  - " + name)
         try:

@@ -4,6 +4,7 @@
 // Une ligne IRC fait 512 octets au plus (RFC 2812, 2.3).
 static const std::size_t	MAX_OUTPUT = 1024 * 1024;
 static const std::size_t	MAX_PENDING_INPUT = 4096;
+static const std::size_t	MAX_LINE = 512;
 
 Client::Client()
 	: _fd(-1), _host(), _inBuf(), _outBuf(), _closing(false), _dead(false),
@@ -61,10 +62,17 @@ const std::string&	Client::getHost() const
 
 // Rien n'est envoyé ici : le message attend que poll signale POLLOUT (sujet IV.1).
 // Un client qui ne lit plus et laisse grossir son buffer est coupé.
+// Une ligne trop longue est raccourcie : les 510 premiers octets, puis "\r\n". Cela arrive
+// quand un texte reçu est relayé avec, en plus, le préfixe "nick!user@host" devant.
 void	Client::queue(const std::string& msg)
 {
 	if (_dead)
 		return;
+	if (msg.size() > MAX_LINE)
+	{
+		queue(msg.substr(0, MAX_LINE - 2) + "\r\n");
+		return;
+	}
 	if (_outBuf.size() + msg.size() > MAX_OUTPUT)
 	{
 		kill();

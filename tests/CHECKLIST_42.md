@@ -15,7 +15,7 @@ Le script enchaîne :
 | Machine | `c++`, `make`, `python3`, `valgrind` présents |
 | Compilation | aucun avertissement, `-Wall -Wextra -Werror -std=c++98`, pas de relink, règles `all clean fclean re $(NAME)` |
 | Tests unitaires | `tests/irc` (logique IRC sans réseau), puis les mêmes sous valgrind |
-| Bout en bout | `tests/e2e/e2e.py` : le vrai `ircserv`, de vrais sockets (arguments, enregistrement, paquets partiels, canaux et modes, départs, robustesse) |
+| Bout en bout | `tests/e2e/e2e.py` : le vrai `ircserv`, de vrais sockets (arguments, enregistrement, paquets partiels, canaux et modes, départs, robustesse, limite de fd) |
 | Bout en bout sous valgrind | les mêmes scénarios, puis 0 erreur mémoire, toute la mémoire libérée et aucun fd resté ouvert après Ctrl+C |
 
 Il doit finir sur `0 KO`. Sinon, le détail est dans `tests/logs/`.

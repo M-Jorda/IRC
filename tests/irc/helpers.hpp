@@ -10,6 +10,10 @@
 // Renvoie ce qui a été mis en file pour ce client, puis vide la file.
 std::string	sent(Client& client);
 
+// Fait échouer (true) ou non (false) toutes les allocations de mémoire : chaque new lève
+// std::bad_alloc, comme sur une machine à court de mémoire.
+void		failAllocations(bool on);
+
 // Un serveur factice (mot de passe "secret") et son CommandHandler.
 class World
 {

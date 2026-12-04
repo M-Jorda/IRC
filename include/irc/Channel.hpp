@@ -47,7 +47,8 @@ public:
 	void						remove(Client* client);			// le retire des membres, des opérateurs et des invités
 
 	void						broadcast(const std::string& msg, const Client* except) const;	// except = NULL : à tous
-	std::string					namesList() const;				// "@alice bob"
+	// "@alice bob" : les pseudos de count membres au plus, à partir du rang first.
+	std::string					namesList(std::size_t first, std::size_t count) const;
 	std::string					modeString(bool showKey) const;	// "+itkl pw 10" ; clé remplacée par "*" si !showKey
 
 private:

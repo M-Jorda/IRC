@@ -2,6 +2,8 @@
 #include "test.hpp"
 #include "tests.hpp"
 
+#include <new>
+
 // Sortir d'un canal (PART) ou du serveur (QUIT, ou coupure sans prévenir).
 void	testPartQuit()
 {
@@ -18,6 +20,8 @@ void	testPartQuit()
 		CHECK_EQ(sent(alice), ":bob!bob@127.0.0.1 PART #chan :bye\r\n");
 		CHECK_EQ(sent(bob), ":bob!bob@127.0.0.1 PART #chan :bye\r\n");
 		w.line(bob, "PART");
+		CHECK_EQ(sent(bob), ":ircserv 461 bob PART :Not enough parameters\r\n");
+		w.line(bob, "PART ,");								// une liste sans aucun canal
 		CHECK_EQ(sent(bob), ":ircserv 461 bob PART :Not enough parameters\r\n");
 		w.line(bob, "PART #nope");
 		CHECK_EQ(sent(bob), ":ircserv 403 bob #nope :No such channel\r\n");
@@ -126,4 +130,32 @@ void	testClientDestroyed()
 	w.line(bob, "WHO #chan");
 	CHECK_EQ(sent(bob), ":ircserv 352 bob #chan bob 127.0.0.1 ircserv bob H :0 Real bob\r\n"
 		":ircserv 315 bob #chan :End of WHO list\r\n");
+}
+
+// Plus de mémoire au moment de prévenir les voisins d'un départ : le client doit quand même
+// sortir de ses canaux, car le vrai Server détruit sa fiche juste après.
+void	testDisconnectWithoutMemory()
+{
+	World	w;
+	Client&	alice = w.login(4, "alice");
+	Client&	bob = w.login(5, "bob");
+	bool	thrown = false;
+	w.line(alice, "JOIN #chan");
+	w.line(bob, "JOIN #chan");
+	w.clear();
+
+	failAllocations(true);
+	try
+	{
+		w.handler.handleDisconnect(bob);
+	}
+	catch (const std::bad_alloc&)
+	{
+		thrown = true;
+	}
+	failAllocations(false);
+	CHECK(thrown);										// l'erreur remonte à Server, qui l'écrit dans son journal
+	w.line(alice, "WHO #chan");							// bob n'est plus dans le canal
+	CHECK_EQ(sent(alice), ":ircserv 352 alice #chan alice 127.0.0.1 ircserv alice H@ :0 Real alice\r\n"
+		":ircserv 315 alice #chan :End of WHO list\r\n");
 }

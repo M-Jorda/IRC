@@ -7,27 +7,36 @@
 #include "irc/utils.hpp"
 #include "network/Client.hpp"
 
+// 10 pseudos par 353 : même avec les noms les plus longs permis (pseudo de 30 caractères,
+// canal de 50), la ligne reste sous les 512 octets.
+static const std::size_t	NAMES_PER_LINE = 10;
+
 // JOIN <canal>{,<canal>} [<clé>{,<clé>}] : entrer dans un ou plusieurs canaux.
-// La clé de rang i va avec le canal de rang i.
+// La clé de rang i va avec le canal de rang i. Les deux listes gardent donc leurs éléments
+// vides : "JOIN #a,#b ,secret" donne la clé "secret" à #b et aucune à #a.
 void	CommandHandler::cmdJoin(Client& client, const Message& msg)
 {
-	if (msg.getParams().empty())
+	const std::vector<std::string>&	params = msg.getParams();
+
+	// Pas de paramètre, ou une liste sans aucun canal (",").
+	if (params.empty() || splitList(params[0]).empty())
 	{
 		reply(client, ERR_NEEDMOREPARAMS, "JOIN :Not enough parameters");
 		return;
 	}
-	std::vector<std::string>	names = splitList(msg.getParams()[0]);
+	std::vector<std::string>	names = splitListKeepEmpty(params[0]);
 	std::vector<std::string>	keys;
 
-	if (msg.getParams().size() > 1)
-		keys = splitList(msg.getParams()[1]);
+	if (params.size() > 1)
+		keys = splitListKeepEmpty(params[1]);
 	for (std::size_t i = 0; i < names.size(); ++i)
 	{
 		std::string	key;
 
 		if (i < keys.size())
 			key = keys[i];
-		joinChannel(client, names[i], key);
+		if (!names[i].empty())
+			joinChannel(client, names[i], key);
 	}
 }
 
@@ -84,9 +93,10 @@ bool	CommandHandler::canJoin(Client& client, const Channel& channel, const std::
 	return true;
 }
 
-// La liste des membres : un 353 avec les pseudos, puis un 366 qui marque la fin.
+// La liste des membres : un 353 par groupe de 10 pseudos, puis un 366 qui marque la fin.
 void	CommandHandler::sendNames(Client& client, const Channel& channel)
 {
-	reply(client, RPL_NAMREPLY, "= " + channel.getName() + " :" + channel.namesList());
+	for (std::size_t first = 0; first < channel.memberCount(); first += NAMES_PER_LINE)
+		reply(client, RPL_NAMREPLY, "= " + channel.getName() + " :" + channel.namesList(first, NAMES_PER_LINE));
 	reply(client, RPL_ENDOFNAMES, channel.getName() + " :End of /NAMES list");
 }

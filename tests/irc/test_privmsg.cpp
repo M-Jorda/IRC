@@ -28,6 +28,8 @@ void	testPrivmsg()
 
 	w.line(alice, "PRIVMSG");
 	CHECK_EQ(sent(alice), ":ircserv 411 alice :No recipient given (PRIVMSG)\r\n");
+	w.line(alice, "PRIVMSG , :x");						// une liste sans aucune cible
+	CHECK_EQ(sent(alice), ":ircserv 411 alice :No recipient given (PRIVMSG)\r\n");
 	w.line(alice, "PRIVMSG bob");
 	CHECK_EQ(sent(alice), ":ircserv 412 alice :No text to send\r\n");
 	w.line(alice, "PRIVMSG bob :");

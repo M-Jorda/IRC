@@ -87,15 +87,18 @@ static std::string	addressToText(const sockaddr_storage& addr)
 }
 
 Server::Server(int port, const std::string& password)
-	: _port(port), _password(password), _listenFd(-1), _clients(), _handler(*this)
+	: _port(port), _password(password), _listenFd(-1), _spareFd(-1), _clients(), _handler(*this)
 {
 }
 
-// Server possède tous les fd : il ferme ceux des clients encore là, puis le fd d'écoute.
+// Server possède tous les fd : il ferme ceux des clients encore là, le fd de réserve,
+// puis le fd d'écoute.
 Server::~Server()
 {
 	for (std::map<int, Client>::iterator it = _clients.begin(); it != _clients.end(); ++it)
 		close(it->first);
+	if (_spareFd != -1)
+		close(_spareFd);
 	if (_listenFd != -1)
 		close(_listenFd);
 }
@@ -115,6 +118,10 @@ void Server::start()
 	// Seule forme de fcntl autorisée par le sujet (IV.2).
 	if (fcntl(_listenFd, F_SETFL, O_NONBLOCK) == -1)
 		throw sysError("fcntl");
+	// Un socket qui ne sert à rien d'autre qu'à occuper un fd : voir refuseClient.
+	_spareFd = socket(AF_INET, SOCK_STREAM, 0);
+	if (_spareFd == -1)
+		throw sysError("socket");
 }
 
 // Ouvre le socket d'écoute : IPv6 double pile (accepte aussi IPv4), sinon IPv4 seul (D3).
@@ -197,8 +204,6 @@ void Server::run()
 		}
 		for (std::size_t i = 0; i < fds.size(); ++i)
 		{
-			if (fds[i].revents == 0)
-				continue;
 			if (fds[i].fd == _listenFd)
 			{
 				if (fds[i].revents & POLLIN)
@@ -211,7 +216,7 @@ void Server::run()
 				continue;
 			try
 			{
-				handleEvents(it->second, fds[i].revents);
+				handleEvents(it->second, fds[i]);
 			}
 			catch (const std::exception& e)	// bad_alloc, ou exception venue de la moitié B
 			{
@@ -257,8 +262,11 @@ void Server::acceptClient()
 	socklen_t			len = sizeof(addr);
 	int					fd = accept(_listenFd, reinterpret_cast<sockaddr*>(&addr), &len);
 
-	if (fd == -1)		// client reparti entre poll et accept, ou plus de fd : on continue
+	if (fd == -1)		// client reparti entre poll et accept, ou plus de fd
+	{
+		refuseClient();
 		return;
+	}
 	// Sous Linux, le fd rendu par accept n'hérite pas de O_NONBLOCK.
 	if (fcntl(fd, F_SETFL, O_NONBLOCK) == -1)
 	{
@@ -279,29 +287,57 @@ void Server::acceptClient()
 	}
 }
 
+// accept a échoué. S'il ne reste plus de fd libre, la connexion attend toujours dans la file
+// du socket d'écoute : poll le dirait prêt à chaque tour, sans fin, et le serveur tournerait
+// à vide (100 % de CPU). On rend donc le fd de réserve, le temps d'accepter cette connexion
+// et de la fermer aussitôt : le client est refusé, la file est vidée.
+// Si accept avait échoué parce que le client était déjà reparti, le second accept échoue
+// lui aussi et rien ne change.
+void Server::refuseClient()
+{
+	int	fd;
+
+	if (_spareFd != -1)
+		close(_spareFd);
+	fd = accept(_listenFd, NULL, NULL);
+	if (fd != -1)
+	{
+		close(fd);
+		std::cerr << "accept: no file descriptor left, connection refused" << std::endl;
+	}
+	_spareFd = socket(AF_INET, SOCK_STREAM, 0);
+}
+
 // ============================================================================
-// Un client prêt : réception, envoi, déconnexion
+// Un client : réception, envoi, déconnexion
 // ============================================================================
 
-void Server::handleEvents(Client& c, short revents)
+// Appelé à chaque tour pour chaque client, avec ce que poll surveillait pour lui (p.events)
+// et ce qu'il a trouvé (p.revents, 0 s'il ne s'est rien passé).
+void Server::handleEvents(Client& c, const pollfd& p)
 {
 	if (c.isDead())
 		return;
-	if (revents & (POLLERR | POLLNVAL))
+	if (p.revents & (POLLERR | POLLNVAL))
 	{
 		c.kill();
 		return;
 	}
-	if (revents & POLLIN)
+	if (p.revents & POLLIN)
 		readFrom(c);
-	if (!c.isDead() && (revents & POLLOUT))
+	if (!c.isDead() && (p.revents & POLLOUT))
 		writeTo(c);
 	// POLLHUP sans données à lire : plus rien ne viendra. Avec POLLIN, recv renverra 0.
-	if (!c.isDead() && (revents & POLLHUP) && !(revents & POLLIN))
+	if (!c.isDead() && (p.revents & POLLHUP) && !(p.revents & POLLIN))
+		c.kill();
+	// Un client qui part n'est pas attendu : on voulait lui écrire (POLLOUT demandé) et son
+	// socket ne prend plus rien, c'est qu'il ne lit plus. Ce qu'il lui restait à recevoir est
+	// abandonné, sinon il garderait son fd et son pseudo sans limite de temps.
+	if (!c.isDead() && c.isClosing() && (p.events & POLLOUT) && !(p.revents & POLLOUT))
 		c.kill();
 }
 
-// recv seulement après POLLIN : -1 est une vraie erreur, 0 = le client a fermé.
+// recv seulement après POLLIN : -1 est une vraie erreur, 0 = le client n'écrira plus.
 // Jamais d'errno ici (sujet IV.1).
 void Server::readFrom(Client& c)
 {
@@ -311,9 +347,16 @@ void Server::readFrom(Client& c)
 	if (c.isClosing())
 		return;
 	n = recv(c.getFd(), buf, sizeof(buf), 0);
-	if (n <= 0)
+	if (n < 0)
 	{
 		c.kill();
+		return;
+	}
+	// Il a fermé son côté écriture, mais il peut encore lire (printf '...' | nc -N) :
+	// ce qui l'attend dans son buffer d'envoi part d'abord, comme après un QUIT.
+	if (n == 0)
+	{
+		c.markClosing();
 		return;
 	}
 	c.appendInput(buf, static_cast<std::size_t>(n));

@@ -1,5 +1,33 @@
 #include "helpers.hpp"
 
+#include <cstdlib>
+#include <new>
+
+static bool	g_failAllocations = false;
+
+void	failAllocations(bool on)
+{
+	g_failAllocations = on;
+}
+
+// Remplace le new du programme de test (std::string, std::set... passent tous par lui),
+// pour pouvoir le faire échouer sur commande. Le delete assorti rend la mémoire à free.
+void*	operator new(std::size_t size) throw (std::bad_alloc)
+{
+	void*	memory = NULL;
+
+	if (!g_failAllocations)
+		memory = std::malloc(size > 0 ? size : 1);
+	if (memory == NULL)
+		throw std::bad_alloc();
+	return memory;
+}
+
+void	operator delete(void* memory) throw ()
+{
+	std::free(memory);
+}
+
 // Seul endroit qui lit le buffer d'envoi : getOutput et consumeOutput sont réservés à Server,
 // le code de src/irc/ ne les appelle jamais.
 std::string	sent(Client& client)
